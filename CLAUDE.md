@@ -137,8 +137,8 @@ Erledigt: Gesichter finalisiert 4.8.0, Einstellungen-Optik + Jahreszahl 4.4.0, O
 
 ## 8. ARBEITSWEISE (Coding-Prinzipien, nach Karpathy)
 Ergänzt §6 „Arbeitsweise“; bei Widerspruch gilt §6.
-*   **Erst denken:** Annahmen offen nennen. Bei mehreren Deutungen diese aufzeigen statt still eine zu wählen. Gibt es einen einfacheren Weg, ihn vorschlagen. Ist etwas unklar: stoppen und nachfragen.
+*   **Erst denken:** Annahmen offen nennen. Bei mehreren Deutungen diese aufzeigen statt still eine zu wählen. Gibt es einen einfacheren Weg, ihn vorschlagen. Ist etwas unklar: stoppen und nachfragen (spart Korrekturschleifen, also auch Token).
 *   **Einfachheit:** Nur das Verlangte bauen. Keine Abstraktionen für Einmal-Code, keine ungefragte Konfigurierbarkeit, keine Fehlerbehandlung für Unmögliches. Geht es kürzer, kürzer schreiben.
-*   **Chirurgische Änderungen:** Nur anfassen, was nötig ist. Benachbarten Code, Kommentare und Formatierung nicht „verbessern“, Stil beibehalten. Fremden toten Code nur melden, nicht löschen; eigene Überbleibsel (unbenutzte Variablen/Funktionen) entfernen. Jede geänderte Zeile muss auf die Anfrage zurückführbar sein.
+*   **Chirurgische Änderungen:** Alles anpassen, was die Aufgabe betrifft, auch bestehenden Code, der wegen geänderter Anforderungen nicht mehr stimmt. Unangetastet bleibt nur, was mit der Aufgabe nichts zu tun hat (nicht nebenbei „verbessern“, Stil beibehalten; Auffälliges nur melden). Eigene Überbleibsel entfernen.
 *   **Zielgetrieben:** Vorher prüfbares Erfolgskriterium festlegen (z. B. Test, der den Fehler zeigt und danach grün ist). Bei mehreren Schritten kurzen Plan mit Prüfung je Schritt nennen.
 *   **Nach Änderungen erkläre in Worten, was sich funktional geändert hat. Benenne Risiken oder Nebenwirkungen, falls vorhanden.**
