@@ -132,3 +132,13 @@ Aktuell nichts offen.
 *   Arcade-Spiele gemeinsam designen: eigene Spiele in Marvins Stil mit bekannten Mechaniken (Ball-und-Steine, Abwehr-Shooter, Landen mit Schub) – keine Nachbauten bestehender Spiele (Name, Figuren, Look). Nächstes: eigener Abwehr-Shooter im Pixel-Stil (eigener Chat), per Doppeltipp, evtl. Vollbild, Karten als Gegner. Brick Breaker ist seit 4.8.0 Autopilot-Gag.
 
 Erledigt: Gesichter finalisiert 4.8.0, Einstellungen-Optik + Jahreszahl 4.4.0, Offline-Modus 4.3.0 (Tests: `node tests/offline.test.js`), Schema v1, Kategorien aufgeräumt, Gemini-Skill „Marvin-Eingang“ (`docs/skill-marvin.md`, geprüft 26.11.), UX v4, ux-v3.1 §1/§2/§4/§5/§8. Business Case verworfen.
+
+---
+
+## 8. ARBEITSWEISE (Coding-Prinzipien, nach Karpathy)
+Ergänzt §6 „Arbeitsweise“; bei Widerspruch gilt §6.
+*   **Erst denken:** Annahmen offen nennen. Bei mehreren Deutungen diese aufzeigen statt still eine zu wählen. Gibt es einen einfacheren Weg, ihn vorschlagen. Ist etwas unklar: stoppen und nachfragen.
+*   **Einfachheit:** Nur das Verlangte bauen. Keine Abstraktionen für Einmal-Code, keine ungefragte Konfigurierbarkeit, keine Fehlerbehandlung für Unmögliches. Geht es kürzer, kürzer schreiben.
+*   **Chirurgische Änderungen:** Nur anfassen, was nötig ist. Benachbarten Code, Kommentare und Formatierung nicht „verbessern“, Stil beibehalten. Fremden toten Code nur melden, nicht löschen; eigene Überbleibsel (unbenutzte Variablen/Funktionen) entfernen. Jede geänderte Zeile muss auf die Anfrage zurückführbar sein.
+*   **Zielgetrieben:** Vorher prüfbares Erfolgskriterium festlegen (z. B. Test, der den Fehler zeigt und danach grün ist). Bei mehreren Schritten kurzen Plan mit Prüfung je Schritt nennen.
+*   **Nach Änderungen erkläre in Worten, was sich funktional geändert hat. Benenne Risiken oder Nebenwirkungen, falls vorhanden.**
