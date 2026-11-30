@@ -16,10 +16,9 @@ const BabelBounce = (() => {
         B: { name: 'BANDBREITE+', on: s => { s.wide = 10; } },
         '*': { name: 'EXTRA LEBEN', on: s => { s.lives++; } },
     };
-    const QUIPS = [   // Entwurf, Armin streicht noch
-        'Wer sagt, dass es früher einfacher war.', 'Nicht mal hier hat man seine Ruhe.', 'Gehirn so groß wie ein Planet. Und ich spiele Ball.',
-        "Ich hab's ja gewusst. Ich weiß es immer.", 'Das war vorhersehbar. Für mich jedenfalls.', 'Der Ball ist weg. Wie meine Lebensfreude.',
-        'Ich würde ja lachen. Aber wozu.', 'Noch ein Leben. Als ob eines nicht schon genug wäre.', 'Physik. Immer diese Physik.', 'Ich hätte ihn gefangen. Aber mich fragt ja keiner.'];
+    const QUIPS = [
+        'Gehirn so groß wie ein Planet. Und ich spiele Ball.', 'Das war vorhersehbar. Für mich jedenfalls.', 'Der Ball ist weg. Wie meine Lebensfreude.',
+        'Noch ein Leben. Als ob eines nicht schon genug wäre.', 'Ich hätte ihn erwischt. Mich fragt aber keiner.'];
     const LAST = 'Das letzte Leben. Endlich ein Lichtblick.';
     const BW = 14.5, BH = 7.5, TOP = 50;
     const FISH = new Path2D('M7 17Q2 17 3 24Q4 28 6 29M33 17Q38 17 37 24Q36 28 34 29M15 10Q11 4 13 3Q20 6 27 3Q29 4 25 10M33.5 26A13.5 16.5 0 1 1 6.5 26A13.5 16.5 0 1 1 33.5 26M17 42Q15 47 18 47Q20 45 22 47Q25 47 23 42');   // Armins Skizze, Kopf unten
