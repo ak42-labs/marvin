@@ -56,7 +56,13 @@ const BabelBounce = (() => {
                     b.vx = v * Math.sin(k * 1.05); b.vy = -v * Math.cos(k * 1.05); A.beep(330, .03);
                 }
                 const br = s.bricks.find(k => b.x > k.x - 1 && b.x < k.x + BW && b.y > k.y - 1 && b.y < k.y + BH);
-                if (br) { hit(A, br); const cx = br.x + BW / 2, cy = br.y + BH / 2; if (Math.abs(b.x - cx) / BW > Math.abs(b.y - cy) / BH) b.vx *= -1; else b.vy *= -1; }
+                if (br && br.hp === Infinity && !b.leak && Math.random() < .06) { b.leak = br; s.msg = 'SICHERHEITSLECK'; s.banner = 1.4; A.beep(90, .2, 'sawtooth'); }   // seltener, gewollter Gag
+                if (br && br !== b.leak) {
+                    hit(A, br);
+                    const px = b.x - b.vx * dt;   // Seite aus der Position vor diesem Schritt: kam er von links/rechts → waagrecht abprallen, sonst senkrecht
+                    if (px <= br.x - 1 || px >= br.x + BW) { b.vx *= -1; b.x = px; } else { b.vy *= -1; b.y += b.vy * dt; }
+                }
+                if (b.leak && !br) b.leak = null;
             }
             s.shots = s.shots.filter(sh => { const br = s.bricks.find(k => sh.x > k.x && sh.x < k.x + BW && sh.y > k.y && sh.y < k.y + BH); if (br) hit(A, br); return !br && sh.y > 0; });
             s.balls = s.balls.filter(b => b.y < A.H + 4);
