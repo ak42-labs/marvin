@@ -1,10 +1,14 @@
 // Babel Bounce – Spiel 1 (Ziegel-Genre, eigenes Design). Extras fallen als Babelfische, die Ziegel sind ein Turm aus Sprachen.
 const BabelBounce = (() => {
-    const LEVELS = [   // # = Ziegel, = = harter Ziegel (2 Treffer), . = leer
+    const LEVELS = [   // # = Ziegel, = = harter Ziegel (2 Treffer), X = Firewall (unzerstörbar), . = leer
         { name: 'HELLO WORLD', map: ['..########..', '.##########.', '############', '############', '.##########.'] },
         { name: 'TURM ZU BABEL', map: ['.....##.....', '....####....', '...######...', '..===##===..', '.##########.', '############'] },
         { name: '42', map: ['=..=..====..', '=..=.....=..', '====..====..', '...=..=.....', '...=..====..'] },
         { name: "DON'T PANIC", map: ['============', '#.#.#.#.#.#.', '.#.#.#.#.#.#', '############', '=..=..=..=..'] },
+        { name: 'HINTERTÜR', map: ['############', '############', '=====..=====', '#####..#####', '#####..#####', 'XXXX....XXXX'] },
+        { name: 'FIREWALL', map: ['#.#.#..#.#.#', '############', '=##########=', 'XXXXX..XXXXX', '............', '..##....##..'] },
+        { name: 'VOGONEN-POESIE', map: ['============', '#..........#', '#.########.#', '#.#=====.#.#', '#.########.#', 'XXXXXX..XXXX'] },
+        { name: 'DAS ENDE DES UNIVERSUMS', map: ['=#=#=#=#=#=#', '#=#=#=#=#=#=', '############', 'X..X####X..X', '############', '.XX......XX.'] },
     ];
     const POWERS = {   // Buchstabe auf der Kapsel → Wirkung
         L: { name: 'LASER-PATCH', on: s => { s.laser = 8; } },
@@ -12,25 +16,31 @@ const BabelBounce = (() => {
         B: { name: 'BANDBREITE+', on: s => { s.wide = 10; } },
         '*': { name: 'EXTRA LEBEN', on: s => { s.lives++; } },
     };
-    const QUIPS = ['Noch ein Turm. Wie originell.', 'Gehirn so groß wie ein Planet. Und ich spiele Ball.', 'Ich hab schon Schlimmeres zerstört.'];
+    const QUIPS = [   // Entwurf, Armin streicht noch
+        'Wer sagt, dass es früher einfacher war.', 'Nicht mal hier hat man seine Ruhe.', 'Gehirn so groß wie ein Planet. Und ich spiele Ball.',
+        "Ich hab's ja gewusst. Ich weiß es immer.", 'Das war vorhersehbar. Für mich jedenfalls.', 'Der Ball ist weg. Wie meine Lebensfreude.',
+        'Ich würde ja lachen. Aber wozu.', 'Noch ein Leben. Als ob eines nicht schon genug wäre.', 'Physik. Immer diese Physik.', 'Ich hätte ihn gefangen. Aber mich fragt ja keiner.'];
+    const LAST = 'Das letzte Leben. Endlich ein Lichtblick.';
     const BW = 14.5, BH = 7.5, TOP = 50;
     const FISH = new Path2D('M7 17Q2 17 3 24Q4 28 6 29M33 17Q38 17 37 24Q36 28 34 29M15 10Q11 4 13 3Q20 6 27 3Q29 4 25 10M33.5 26A13.5 16.5 0 1 1 6.5 26A13.5 16.5 0 1 1 33.5 26M17 42Q15 47 18 47Q20 45 22 47Q25 47 23 42');   // Armins Skizze, Kopf unten
     let s;
 
     function level(A, n) {
         const L = LEVELS[n % LEVELS.length]; s.bricks = [];
-        L.map.forEach((row, r) => [...row].forEach((c, i) => { if (c !== '.') s.bricks.push({ x: 3 + i * BW, y: TOP + r * BH, hp: c === '=' ? 2 : 1 }); }));
-        s.level = n; s.banner = 2; s.msg = L.name; serve(A);
+        L.map.forEach((row, r) => [...row].forEach((c, i) => { if (c !== '.') s.bricks.push({ x: 3 + i * BW, y: TOP + r * BH, hp: c === '=' ? 2 : c === 'X' ? Infinity : 1 }); }));
+        s.level = n; s.banner = 2; s.msg = L.name; if (s.shots.length) { s.msg = 'ÜBERLADUNG'; s.banner = 1.6; } serve(A);
     }
     function serve(A) { s.balls = [{ x: s.px, y: A.H - 48, vx: 0, vy: 0, stuck: true }]; s.laser = 0; s.wide = 0; }
 
     return {
         name: 'Babel Bounce',
+        level: (A, n) => level(A, n),   // Vorschau/Test: direkt in Level n springen
         init(A) { s = { px: A.W / 2, lives: 3, score: 0, shots: [], caps: [], parts: [], state: 'title', t: 0, cool: 0 }; level(A, 0); },
         update(A, dt) {
             s.t += dt; s.banner = Math.max(0, s.banner - dt);
             if (s.state !== 'play') { if (A.input.tap) { if (s.state === 'over') this.init(A); s.state = 'play'; } return; }
             if (A.paused) return;
+            if (s.hold > 0) { s.hold -= dt; return; }   // Marvins Spruch: Spiel steht kurz
             const pw = s.wide > 0 ? 66 : 46; s.wide = Math.max(0, s.wide - dt); s.laser = Math.max(0, s.laser - dt);
             s.px += (Math.max(pw / 2, Math.min(A.W - pw / 2, A.input.x)) - s.px) * Math.min(1, dt * 18); s.pw = pw;
             const py = A.H - 44, sp = 130 + s.level * 12;
@@ -59,16 +69,18 @@ const BabelBounce = (() => {
             s.parts.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 120 * dt; p.l -= dt; }); s.parts = s.parts.filter(p => p.l > 0);
             if (!s.balls.length) {
                 if (--s.lives <= 0) { s.state = 'over'; A.beep(110, .6, 'sawtooth'); }
-                else { s.msg = QUIPS[s.lives % QUIPS.length]; s.banner = 2; serve(A); A.beep(160, .3); }
+                else { s.msg = s.lives === 1 ? LAST : QUIPS[Math.floor(Math.random() * QUIPS.length)]; s.banner = 3.2; s.hold = 2.2; serve(A); A.beep(160, .3); }
             }
-            if (!s.bricks.length) { s.score += 420; level(A, s.level + 1); A.beep(523, .1); A.beep(784, .15); }
+            if (!s.bricks.some(k => k.hp !== Infinity)) { s.score += 420; level(A, s.level + 1); A.beep(523, .1); A.beep(784, .15); }
         },
         draw(A) {
             const c = A.ctx(), py = A.H - 44;
             A.text(String(s.score).padStart(6, '0'), 10, 20, 7, A.FG, 'left');
             for (let i = 0; i < 3; i++) { c.beginPath(); c.arc(A.W - 12 - (2 - i) * 7, 17, 2.2, 0, 7); c.fillStyle = A.FG; c.strokeStyle = A.FG; c.lineWidth = .6; i < s.lives ? c.fill() : c.stroke(); }
             A.text(`LEVEL ${s.level + 1} · ${LEVELS[s.level % LEVELS.length].name}`, A.W / 2, 37, 4, 'rgba(255,243,230,.5)');
-            s.bricks.forEach(k => k.hp > 1
+            s.bricks.forEach(k => k.hp === Infinity
+                ? (A.round(k.x, k.y, BW - 1.5, BH - 1.5, 1.5, 'rgba(255,243,230,.16)', 'rgba(255,243,230,.45)'), A.rect(k.x + 2, k.y + BH / 2 - 1, BW - 5.5, .6, 'rgba(255,243,230,.45)'))
+                : k.hp > 1
                 ? A.round(k.x, k.y, BW - 1.5, BH - 1.5, 1.5, 'rgba(255,190,120,.28)', 'rgba(255,208,154,.55)')
                 : A.round(k.x, k.y, BW - 1.5, BH - 1.5, 1.5, 'rgba(255,255,255,.06)', 'rgba(255,243,230,.18)'));
             s.caps.forEach(k => fish(A, k));
@@ -82,7 +94,7 @@ const BabelBounce = (() => {
                 c.shadowBlur = 7; s.balls.forEach(b => { c.beginPath(); c.arc(b.x, b.y, 3, 0, 7); c.fillStyle = A.EYE; c.fill(); });
             }
             c.shadowBlur = 0;
-            if (s.banner > 0 && s.state === 'play') A.text(s.msg, A.W / 2, A.H * .62, 6.5, `rgba(201,168,136,${Math.min(1, s.banner)})`, 'center', "italic 300 Sora, sans-serif");
+            if (s.banner > 0 && s.state === 'play') wrap(A, s.msg, A.H * .6, `rgba(201,168,136,${Math.min(1, s.banner)})`);
             if (A.paused && s.state === 'play') A.text('PAUSE', A.W / 2, A.H / 2, 9);
             if (s.state === 'title') { A.text('BABEL', A.W / 2, 150, 14); A.text('BOUNCE', A.W / 2, 172, 14); if (s.t % 1 < .6) A.text('TIPPEN', A.W / 2, 220, 7); A.text('Finger ziehen = Schläger', A.W / 2, 245, 6, A.DIM, 'center', '300 Sora, sans-serif'); }
             if (s.state === 'over') { A.text('GAME OVER', A.W / 2, 150, 11); A.text('Wie erwartet.', A.W / 2, 172, 7, A.DIM, 'center', 'italic 300 Sora, sans-serif'); A.text(String(s.score), A.W / 2, 196, 8); if (s.t % 1 < .6) A.text('NOCHMAL?', A.W / 2, 230, 7); }
@@ -95,6 +107,12 @@ const BabelBounce = (() => {
         c.strokeStyle = A.CHAMP; c.lineWidth = 1.3; c.lineJoin = c.lineCap = 'round'; c.stroke(FISH);
         c.beginPath(); c.arc(14, 34, 1.7, 0, 7); c.fillStyle = A.CHAMP; c.fill(); c.restore();
         A.text(k.k, 30, 35, 8, A.CHAMP); c.restore();
+    }
+    function wrap(A, msg, y, col) {   // Spruch in Zeilen, nie breiter als der Bildschirm
+        const c = A.ctx(), f = 'italic 300 Sora, sans-serif'; c.font = f.replace('Sora', '7px Sora');
+        const lines = [''];
+        msg.split(' ').forEach(w => { const t = (lines.at(-1) + ' ' + w).trim(); if (c.measureText(t).width > A.W - 24 && lines.at(-1)) lines.push(w); else lines[lines.length - 1] = t; });
+        lines.forEach((l, i) => A.text(l, A.W / 2, y + i * 10, 7, col, 'center', f));
     }
     function hit(A, k) {
         if (--k.hp > 0) { A.beep(500, .03); return; }

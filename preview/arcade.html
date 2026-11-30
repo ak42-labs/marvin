@@ -25,6 +25,7 @@
   tog(document.getElementById('snd'), on => Arcade.sound = on);
   document.getElementById('pause').onclick = e => { Arcade.paused = !Arcade.paused; e.target.textContent = Arcade.paused ? 'Weiter' : 'Pause'; };
   document.getElementById('x').onclick = () => { Arcade.paused = false; document.getElementById('pause').textContent = 'Pause'; Arcade.run(BabelBounce, cv); };   // Vorschau: ✕ = zurück zum Titel
-  Promise.all([document.fonts.load("8px 'Press Start 2P'"), document.fonts.load("italic 300 8px Sora")]).finally(() => Arcade.run(BabelBounce, cv));
+  const lv = +new URLSearchParams(location.search).get("level");
+  Promise.all([document.fonts.load("8px 'Press Start 2P'"), document.fonts.load("italic 300 8px Sora")]).finally(() => { Arcade.run(BabelBounce, cv); if (lv) BabelBounce.level(Arcade, lv - 1); });
 </script>
 </body></html>

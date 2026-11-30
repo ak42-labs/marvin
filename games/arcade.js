@@ -18,7 +18,7 @@ const Arcade = (() => {
     };
     A.rect = (x, y, w, h, c = FG) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
     A.text = (s, x, y, size = 8, c = FG, align = 'center', font = "'Press Start 2P', monospace") => {
-        ctx.fillStyle = c; ctx.font = size + 'px ' + font; ctx.textAlign = align; ctx.fillText(s, x, y);
+        ctx.fillStyle = c; ctx.font = font.replace(/(Sora|'Press)/, size + 'px $1'); ctx.textAlign = align; ctx.fillText(s, x, y);
     };
     A.round = (x, y, w, h, r, fill, stroke) => {   // Glas-Rechteck mit Rundung
         ctx.beginPath(); ctx.roundRect(x, y, w, h, r);
