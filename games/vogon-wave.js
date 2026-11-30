@@ -46,9 +46,10 @@ const VogonWave = (() => {
             if (s.state !== 'play') { if (A.input.tap) { if (s.state === 'over') this.init(A); s.state = 'play'; s.banner = 2; } return; }
             if (A.paused) return;
             if (s.hold > 0) { s.hold -= dt; return; }
-            s.px += (Math.max(8, Math.min(A.W - 8, A.input.x)) - s.px) * Math.min(1, dt * 18);
+            if (A.input.tap) { s.ax = A.input.x; s.sx = s.px; s.cool = 0; }   // relativ steuern: Finger irgendwo, Schiff folgt der Bewegung
+            if (A.input.down || A.input.tap) s.px = Math.max(8, Math.min(A.W - 8, s.sx + (A.input.x - s.ax) * 1.3));
             // Marvin-Energie
-            if (A.input.down) { if ((s.cool -= dt) < 0 && s.energy >= .1) { s.cool = .2; s.energy -= .1; s.shot.push({ x: s.px, y: PY - 2 }); A.beep(1200, .03); } }
+            if (A.input.down || A.input.tap) { if ((s.cool -= dt) < 0 && s.energy >= .1) { s.cool = .2; s.energy -= .1; s.shot.push({ x: s.px, y: PY - 2 }); A.beep(1200, .03); } }
             else s.energy = Math.min(1, s.energy + dt * .45);
             s.shot.forEach(b => b.y -= 230 * dt);
             // Vogonen marschieren: je weniger, desto schneller
@@ -94,7 +95,7 @@ const VogonWave = (() => {
                 [['c', 30], ['a', 20], ['b', 10]].forEach(([k, p], i) => { spr(A, SPR[k][Math.floor(s.t * 2) & 1], 58, 160 + i * 14); A.text('= ' + p, 76, 167 + i * 14, 6, C, 'left'); });
                 spr(A, BOSS, 57, 202); A.text('= ???', 76, 208, 6, C, 'left');
                 if (s.t % 1 < .6) A.text('TIPPEN', A.W / 2, 240, 7, C);
-                A.text('Ziehen = fliegen · Halten = schießen', A.W / 2, 262, 6, A.DIM, 'center', '300 Sora, sans-serif');
+                A.text('Irgendwo ziehen = fliegen · Tippen/Halten = schießen', A.W / 2, 262, 6, A.DIM, 'center', '300 Sora, sans-serif');
                 return;
             }
             if (s.boss) spr(A, BOSS, s.boss.x, 28);
