@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Marvin Arcade – Vorschau</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; height: 100%; background: #0B0806; color: #FFF3E6; font: 10px 'Press Start 2P', monospace; overflow: hidden; touch-action: none; }
+  canvas { display: block; height: calc(100% - 44px); aspect-ratio: 9 / 16; max-width: 100%; margin: 0 auto; image-rendering: pixelated; object-fit: contain; }
+  .bar { height: 44px; display: flex; gap: 8px; justify-content: center; align-items: center; }
+  .bar button { font: inherit; font-size: 8px; color: #FFF3E6; background: none; border: 1px solid rgba(255,243,230,.35); border-radius: 12px; padding: 8px 10px; }
+  .bar button[aria-pressed=true] { background: #FFF3E6; color: #0B0806; }
+</style></head>
+<body>
+<canvas id="cv"></canvas>
+<div class="bar">
+  <button id="tilt" aria-pressed="false">KIPPEN</button>
+  <button id="snd" aria-pressed="true">TON</button>
+  <button id="re">NEU</button>
+</div>
+<script src="../games/arcade.js"></script>
+<script src="../games/babel-bounce.js"></script>
+<script>
+  const cv = document.getElementById('cv');
+  const tog = (b, f) => b.onclick = () => { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); f(on); };
+  tog(document.getElementById('tilt'), on => Arcade.input.tilt = on);
+  tog(document.getElementById('snd'), on => Arcade.sound = on);
+  document.getElementById('re').onclick = () => Arcade.run(BabelBounce, cv);
+  document.fonts.load("8px 'Press Start 2P'").finally(() => Arcade.run(BabelBounce, cv));
+</script>
+</body></html>
