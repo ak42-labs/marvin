@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vogon Wave – Vorschau</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Sora:ital,wght@0,300;1,300&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; height: 100%; color: #FFF3E6; background: #050302; font: 10px 'Press Start 2P', monospace; overflow: hidden; touch-action: none; }
+  canvas { display: block; height: calc(100% - 64px); aspect-ratio: 9 / 16; max-width: 100%; margin: 0 auto; }
+  .bar { height: 64px; display: flex; gap: 18px; justify-content: center; align-items: center; }
+  .bar button { font: 300 11px Sora, sans-serif; color: #9C8C7C; background: rgba(255,255,255,.03); border: 1px solid rgba(255,243,230,.12); border-radius: 14px; padding: 6px 14px; }
+  .bar button[aria-pressed=false] { opacity: .5; text-decoration: line-through; }
+</style></head>
+<body>
+<canvas id="cv"></canvas>
+<div class="bar">
+  <button id="snd" aria-pressed="true">Ton</button>
+  <button id="pause">Pause</button>
+  <button id="x" aria-label="Beenden">✕</button>
+</div>
+<script src="../games/arcade.js"></script>
+<script src="../games/vogon-wave.js"></script>
+<script>
+  const cv = document.getElementById('cv');
+  const tog = (b, f) => b.onclick = () => { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); f(on); };
+  tog(document.getElementById('snd'), on => Arcade.sound = on);
+  document.getElementById('pause').onclick = e => { Arcade.paused = !Arcade.paused; e.target.textContent = Arcade.paused ? 'Weiter' : 'Pause'; };
+  document.getElementById('x').onclick = () => { Arcade.paused = false; document.getElementById('pause').textContent = 'Pause'; Arcade.run(VogonWave, cv); };   // Vorschau: ✕ = zurück zum Titel
+  const lv = +new URLSearchParams(location.search).get("level");
+  Promise.all([document.fonts.load("8px 'Press Start 2P'"), document.fonts.load("italic 300 8px Sora")]).finally(() => { Arcade.run(VogonWave, cv); if (lv) VogonWave.wave(Arcade, lv - 1); });
+</script>
+</body></html>
