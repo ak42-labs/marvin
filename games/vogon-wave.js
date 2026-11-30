@@ -17,13 +17,13 @@ const VogonWave = (() => {
     const QUIPS = ['Getroffen. Von einem Gedicht. Tiefer kann man nicht sinken.', 'Vogonen-Lyrik. Schlimmer als ich dachte. Und ich dachte schlimm.',
         'Ich hätte ausweichen können. Wozu eigentlich?', 'Der Schmerz ist erträglich. Der Reim nicht.'];
     const LAST = 'Das letzte Leben. Endlich ein Lichtblick.';
-    const ROWS = ['c', 'a', 'a', 'b', 'b'], PTS = { c: 30, a: 20, b: 10 }, COLS = 8, DX = 19, DY = 15, PY = 280, GROUND = 296;
+    const ROWS = ['c', 'a', 'a', 'b', 'b'], PTS = { c: 30, a: 20, b: 10 }, COLS = 8, DX = 19, DY = 15, PY = 246, GROUND = 262;
     let s;
 
     const spr = (A, rows, x, y) => { x = Math.round(x); y = Math.round(y); rows.forEach((r, j) => { for (let i = 0; i < r.length; i++) if (r[i] === 'X') A.rect(x + i, y + j, 1, 1, C); }); };
     function wave(A, n) {
         s.vog = []; ROWS.forEach((k, r) => { for (let i = 0; i < COLS; i++) s.vog.push({ k, x: 14 + i * DX, y: 40 + Math.min(n, 4) * 6 + r * DY }); });
-        s.shields = [32, 90, 148].map(cx => ({ x: cx - 11, y: 240, px: Array.from({ length: 10 }, (_, j) => Array.from({ length: 22 }, (_, i) => !(j > 6 && i > 6 && i < 15))) }));
+        s.shields = [32, 90, 148].map(cx => ({ x: cx - 11, y: 206, px: Array.from({ length: 10 }, (_, j) => Array.from({ length: 22 }, (_, i) => !(j > 6 && i > 6 && i < 15))) }));
         s.dir = 1; s.step = 0; s.frame = 0; s.n = n; s.bombs = []; s.shot = []; s.banner = 2; s.msg = 'WELLE ' + (n + 1);
     }
     function shieldHit(x, y) {
@@ -82,7 +82,7 @@ const VogonWave = (() => {
                 if (b.y + 5 >= PY && b.y <= PY + 6 && Math.abs(b.x + 1 - s.px) < 7) { hurt(A); return false; }
                 return true;
             });
-            s.vog.forEach(v => { if (v.y + 7 >= 240) s.shields.forEach(sh => { for (let j = 0; j < 10; j++) for (let i = 0; i < 22; i++) if (sh.x + i >= v.x && sh.x + i <= v.x + 11 && sh.y + j <= v.y + 7) sh.px[j][i] = false; }); });
+            s.vog.forEach(v => { if (v.y + 7 >= 206) s.shields.forEach(sh => { for (let j = 0; j < 10; j++) for (let i = 0; i < 22; i++) if (sh.x + i >= v.x && sh.x + i <= v.x + 11 && sh.y + j <= v.y + 7) sh.px[j][i] = false; }); });
             if (s.vog.some(v => v.y + 7 >= PY)) { s.lives = 0; over(A); }
             s.parts.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.l -= dt; }); s.parts = s.parts.filter(p => p.l > 0);
             if (!s.vog.length && s.state === 'play') { s.score += 420; A.beep(523, .1); A.beep(784, .15); wave(A, s.n + 1); }
@@ -99,16 +99,16 @@ const VogonWave = (() => {
             }
             if (s.boss) spr(A, BOSS, s.boss.x, 28);
             s.vog.forEach(v => spr(A, SPR[v.k][s.frame], v.x, v.y));
-            s.shields.forEach((sh, k) => { sh.px.forEach((r, j) => r.forEach((on, i) => on && A.rect(sh.x + i, sh.y + j, 1, 1, C))); A.text('A38', sh.x + 11, 259, 4, C); });
+            s.shields.forEach((sh, k) => { sh.px.forEach((r, j) => r.forEach((on, i) => on && A.rect(sh.x + i, sh.y + j, 1, 1, C))); A.text('A38', sh.x + 11, 225, 4, C); });
             s.bombs.forEach(b => spr(A, POEM, b.x, b.y));
             s.shot.forEach(b => A.rect(Math.round(b.x), Math.round(b.y), 1, 4, C));
             s.parts.forEach(p => A.rect(Math.round(p.x), Math.round(p.y), 1, 1, C));
             if (s.state === 'play' && !(s.hold > 0 && s.t % .3 < .15)) spr(A, SHIP, s.px - 6, PY);
             A.rect(0, GROUND, A.W, 1, C);
-            for (let i = 0; i < s.lives - 1; i++) spr(A, SHIP, 6 + i * 16, 301);
-            A.text('ENERGIE', 112, 306, 4, C, 'left');
-            for (let i = 0; i < 10; i++) if (i < Math.floor(s.energy * 10 + .001)) A.rect(112 + i * 6, 309, 4, 4, C); else { A.rect(112 + i * 6, 309, 4, 1, C); A.rect(112 + i * 6, 312, 4, 1, C); }
-            if (s.banner > 0 && s.state === 'play') wrap(A, s.msg, 200, `rgba(255,178,92,${Math.min(1, s.banner)})`);
+            for (let i = 0; i < s.lives - 1; i++) spr(A, SHIP, 6 + i * 16, GROUND + 5);
+            A.text('ENERGIE', 112, GROUND + 10, 4, C, 'left');
+            for (let i = 0; i < 10; i++) if (i < Math.floor(s.energy * 10 + .001)) A.rect(112 + i * 6, GROUND + 13, 4, 4, C); else { A.rect(112 + i * 6, GROUND + 13, 4, 1, C); A.rect(112 + i * 6, GROUND + 16, 4, 1, C); }
+            if (s.banner > 0 && s.state === 'play') wrap(A, s.msg, 170, `rgba(255,178,92,${Math.min(1, s.banner)})`);
             if (A.paused && s.state === 'play') A.text('PAUSE', A.W / 2, A.H / 2, 9, C);
             if (s.state === 'over') { A.text('GAME OVER', A.W / 2, 150, 11, C); A.text('Wie erwartet.', A.W / 2, 172, 7, A.DIM, 'center', 'italic 300 Sora, sans-serif'); if (s.t % 1 < .6) A.text('NOCHMAL?', A.W / 2, 220, 7, C); }
         },
