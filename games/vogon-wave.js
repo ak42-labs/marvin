@@ -43,10 +43,11 @@ const VogonWave = (() => {
         init(A) { s = { px: A.W / 2, lives: 3, score: 0, energy: 1, cool: 0, boss: null, bossT: 12, parts: [], state: 'title', t: 0, hi: +(localStorage.getItem('marvin.vogonHi') || 0) }; wave(A, 0); },
         update(A, dt) {
             s.t += dt; s.banner = Math.max(0, s.banner - dt);
-            if (s.state !== 'play') { if (A.input.tap) { if (s.state === 'over') this.init(A); s.state = 'play'; s.banner = 2; } return; }
+            if (A.input.tap) { s.ax = A.input.x; s.sx = s.px; }   // relativ steuern: Bezugspunkt bei jedem Antippen, auch im Titel/Spruch
+            if (s.state !== 'play') { if (A.input.tap) { if (s.state === 'over') { this.init(A); s.ax = A.input.x; s.sx = s.px; } s.state = 'play'; s.banner = 2; } return; }
             if (A.paused) return;
             if (s.hold > 0) { s.hold -= dt; return; }
-            if (A.input.tap) { s.ax = A.input.x; s.sx = s.px; s.cool = 0; }   // relativ steuern: Finger irgendwo, Schiff folgt der Bewegung
+            if (A.input.tap) s.cool = 0;
             if (A.input.down || A.input.tap) s.px = Math.max(8, Math.min(A.W - 8, s.sx + (A.input.x - s.ax) * 1.3));
             // Marvin-Energie
             if (A.input.down || A.input.tap) { if ((s.cool -= dt) < 0 && s.energy >= .1) { s.cool = .2; s.energy -= .1; s.shot.push({ x: s.px, y: PY - 2 }); A.beep(1200, .03); } }
