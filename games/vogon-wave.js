@@ -16,6 +16,12 @@ const VogonWave = (() => {
     const LINES = ['O FRETTCHEN', 'GRÜNSCHLEIMIG', 'MEIN HERZ, EIN FORMULAR', 'GEFALTET IN TRIPLIKAT', 'DU BLUBBERNDES DING'];
     const QUIPS = ['Getroffen. Von einem Gedicht. Tiefer kann man nicht sinken.', 'Vogonen-Lyrik. Schlimmer als ich dachte. Und ich dachte schlimm.',
         'Ich hätte ausweichen können. Wozu eigentlich?', 'Der Schmerz ist erträglich. Der Reim nicht.'];
+    const POEMS = [   // Marvins Siegesgedichte (eigene Verse, bewusst schlecht)
+        ['Die Welle fiel, der Himmel leer.', 'Ich freu mich nicht. Nicht wirklich sehr.'],
+        ['Oh Vogon, grün und aufgebläht,', 'dein Vers war schlimm. Dein Ende spät.'],
+        ['Formular A38', 'hat mehr als ihr gelacht.'],
+        ['Ein Sieg, so groß wie ein Planet.', 'Und keiner, der mich je versteht.'],
+        ['Ich reime nicht. Ich hab gesiegt.', 'Das ist das Höchste, was man kriegt.']];
     const LAST = 'Das letzte Leben. Endlich ein Lichtblick.';
     const ROWS = ['c', 'a', 'a', 'b', 'b'], PTS = { c: 30, a: 20, b: 10 }, COLS = 8, DX = 19, DY = 15, PY = 246, GROUND = 262;
     let s;
@@ -44,13 +50,14 @@ const VogonWave = (() => {
         update(A, dt) {
             s.t += dt; s.banner = Math.max(0, s.banner - dt);
             if (A.input.tap) { s.ax = A.input.x; s.sx = s.px; }   // relativ steuern: Bezugspunkt bei jedem Antippen, auch im Titel/Spruch
+            if (s.state === 'win') { s.parts.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.l -= dt; }); s.parts = s.parts.filter(p => p.l > 0); if (s.t > 6 || (s.t > 1.5 && A.input.tap)) { s.state = 'play'; wave(A, s.n + 1); } return; }   // Siegespause
             if (s.state !== 'play') { if (A.input.tap) { if (s.state === 'over') { this.init(A); s.ax = A.input.x; s.sx = s.px; } s.state = 'play'; s.banner = 2; } return; }
             if (A.paused) return;
             if (s.hold > 0) { s.hold -= dt; return; }
             if (A.input.tap) s.cool = 0;
             if (A.input.down || A.input.tap) s.px = Math.max(8, Math.min(A.W - 8, s.sx + (A.input.x - s.ax) * 1.3));
             // Marvin-Energie
-            if (A.input.down || A.input.tap) { const c = A.input.tap ? .06 : .1; if ((s.cool -= dt) < 0 && s.energy >= c) { s.cool = .2; s.energy -= c; s.shot.push({ x: s.px, y: PY - 2 }); A.beep(1200, .03); } }
+            if (A.input.tap || (A.input.down && VogonWave.auto)) { const c = A.input.tap ? .06 : .1; if ((s.cool -= dt) < 0 && s.energy >= c) { s.cool = .2; s.energy -= c; s.shot.push({ x: s.px, y: PY - 2 }); A.beep(1200, .03); } }
             else s.energy = Math.min(1, s.energy + dt * .8);
             s.shot.forEach(b => b.y -= 230 * dt);
             // Vogonen marschieren: je weniger, desto schneller
@@ -87,7 +94,7 @@ const VogonWave = (() => {
             s.vog.forEach(v => { if (v.y + 7 >= 206) s.shields.forEach(sh => { for (let j = 0; j < 10; j++) for (let i = 0; i < 22; i++) if (sh.x + i >= v.x && sh.x + i <= v.x + 11 && sh.y + j <= v.y + 7) sh.px[j][i] = false; }); });
             if (s.vog.some(v => v.y + 7 >= PY)) { s.lives = 0; over(A); }
             s.parts.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.l -= dt; }); s.parts = s.parts.filter(p => p.l > 0);
-            if (!s.vog.length && s.state === 'play') { s.score += 420; A.beep(523, .1); A.beep(784, .15); wave(A, s.n + 1); }
+            if (!s.vog.length && s.state === 'play') { s.score += 420; A.beep(523, .1); A.beep(659, .12); A.beep(784, .2); s.state = 'win'; s.t = 0; s.poem = POEMS[s.n % POEMS.length]; }
         },
         draw(A) {
             A.text(String(s.score).padStart(4, '0'), 8, 18, 8, C, 'left'); A.text('HI ' + Math.max(s.hi, s.score), A.W - 8, 18, 6, C, 'right');
@@ -100,13 +107,20 @@ const VogonWave = (() => {
                 return;
             }
             if (s.state === 'over') { A.text('GAME OVER', A.W / 2, 120, 11, C); A.text('Wie erwartet.', A.W / 2, 142, 7, A.DIM, 'center', 'italic 300 Sora, sans-serif'); if (s.t % 1 < .6) A.text('NOCHMAL?', A.W / 2, 185, 7, C); return; }
+            if (s.state === 'win') {
+                A.text('WELLE ' + (s.n + 1), A.W / 2, 80, 9, C); A.text('GESCHAFFT', A.W / 2, 96, 9, C); A.text('+420', A.W / 2, 116, 7, C);
+                s.poem.forEach((l, i) => A.text(l, A.W / 2, 150 + i * 12, 7, `rgba(255,178,92,${Math.min(1, Math.max(0, s.t * 1.5 - i * .6))})`, 'center', 'italic 300 Sora, sans-serif'));
+                A.text('– Marvin', A.W / 2, 150 + s.poem.length * 12 + 6, 6, A.DIM, 'center', '300 Sora, sans-serif');
+                if (s.t > 1.5 && s.t % 1 < .6) A.text('TIPPEN', A.W / 2, 196, 7, C);
+            } else {
             if (s.boss) spr(A, BOSS, s.boss.x, 28);
+            }
             s.vog.forEach(v => spr(A, SPR[v.k][s.frame], v.x, v.y));
             s.shields.forEach((sh, k) => { sh.px.forEach((r, j) => r.forEach((on, i) => on && A.rect(sh.x + i, sh.y + j, 1, 1, C))); A.text('A38', sh.x + 11, 225, 4, C); });
             s.bombs.forEach(b => spr(A, POEM, b.x, b.y));
             s.shot.forEach(b => A.rect(Math.round(b.x), Math.round(b.y), 1, 4, C));
             s.parts.forEach(p => A.rect(Math.round(p.x), Math.round(p.y), 1, 1, C));
-            if (s.state === 'play' && !(s.hold > 0 && s.t % .3 < .15)) spr(A, SHIP, s.px - 6, PY);
+            if (s.state !== 'over' && !(s.hold > 0 && s.t % .3 < .15)) spr(A, SHIP, s.px - 6, PY);
             A.rect(0, GROUND, A.W, 1, C);
             for (let i = 0; i < s.lives - 1; i++) spr(A, SHIP, 6 + i * 16, GROUND + 5);
             A.text('ENERGIE', 112, GROUND + 10, 4, C, 'left');
