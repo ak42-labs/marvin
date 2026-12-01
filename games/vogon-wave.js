@@ -50,8 +50,8 @@ const VogonWave = (() => {
             if (A.input.tap) s.cool = 0;
             if (A.input.down || A.input.tap) s.px = Math.max(8, Math.min(A.W - 8, s.sx + (A.input.x - s.ax) * 1.3));
             // Marvin-Energie
-            if (A.input.down || A.input.tap) { if ((s.cool -= dt) < 0 && s.energy >= .1) { s.cool = .2; s.energy -= .1; s.shot.push({ x: s.px, y: PY - 2 }); A.beep(1200, .03); } }
-            else s.energy = Math.min(1, s.energy + dt * .45);
+            if (A.input.down || A.input.tap) { const c = A.input.tap ? .06 : .1; if ((s.cool -= dt) < 0 && s.energy >= c) { s.cool = .2; s.energy -= c; s.shot.push({ x: s.px, y: PY - 2 }); A.beep(1200, .03); } }
+            else s.energy = Math.min(1, s.energy + dt * .8);
             s.shot.forEach(b => b.y -= 230 * dt);
             // Vogonen marschieren: je weniger, desto schneller
             s.step -= dt;
@@ -99,6 +99,7 @@ const VogonWave = (() => {
                 A.text('Irgendwo ziehen = fliegen · Tippen/Halten = schießen', A.W / 2, 262, 6, A.DIM, 'center', '300 Sora, sans-serif');
                 return;
             }
+            if (s.state === 'over') { A.text('GAME OVER', A.W / 2, 120, 11, C); A.text('Wie erwartet.', A.W / 2, 142, 7, A.DIM, 'center', 'italic 300 Sora, sans-serif'); if (s.t % 1 < .6) A.text('NOCHMAL?', A.W / 2, 185, 7, C); return; }
             if (s.boss) spr(A, BOSS, s.boss.x, 28);
             s.vog.forEach(v => spr(A, SPR[v.k][s.frame], v.x, v.y));
             s.shields.forEach((sh, k) => { sh.px.forEach((r, j) => r.forEach((on, i) => on && A.rect(sh.x + i, sh.y + j, 1, 1, C))); A.text('A38', sh.x + 11, 225, 4, C); });
@@ -112,7 +113,6 @@ const VogonWave = (() => {
             for (let i = 0; i < 10; i++) if (i < Math.floor(s.energy * 10 + .001)) A.rect(112 + i * 6, GROUND + 13, 4, 4, C); else { A.rect(112 + i * 6, GROUND + 13, 4, 1, C); A.rect(112 + i * 6, GROUND + 16, 4, 1, C); }
             if (s.banner > 0 && s.state === 'play') wrap(A, s.msg, 170, `rgba(255,178,92,${Math.min(1, s.banner)})`);
             if (A.paused && s.state === 'play') A.text('PAUSE', A.W / 2, A.H / 2, 9, C);
-            if (s.state === 'over') { A.text('GAME OVER', A.W / 2, 150, 11, C); A.text('Wie erwartet.', A.W / 2, 172, 7, A.DIM, 'center', 'italic 300 Sora, sans-serif'); if (s.t % 1 < .6) A.text('NOCHMAL?', A.W / 2, 220, 7, C); }
         },
     };
     function boom(x, y) { for (let i = 0; i < 8; i++) s.parts.push({ x, y, vx: (Math.random() - .5) * 70, vy: (Math.random() - .5) * 70, l: .35 }); }
