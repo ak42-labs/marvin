@@ -1,5 +1,5 @@
 // Vogon Wave – Spiel 2 (Abwehr-Genre, eigenes Design). Pixel, einfarbig Bernstein. Vogonen schießen mit Gedichten,
-// Deckung sind A38-Aktenstapel. Marvin-Energie: Finger halten = schießen (Energie sinkt), loslassen = aufladen.
+// Deckung sind A38-Aktenstapel. Steuerung relativ (irgendwo ziehen), jeder Tipp = ein Schuss.
 const VogonWave = (() => {
     const C = '#FFB25C';
     const SPR = {   // eigene Figuren, je 2 Bilder (Watschelschritt)
@@ -46,19 +46,16 @@ const VogonWave = (() => {
     return {
         name: 'Vogon Wave',
         wave: (A, n) => wave(A, n),
-        init(A) { s = { px: A.W / 2, lives: 3, score: 0, energy: 1, cool: 0, boss: null, bossT: 12, parts: [], state: 'title', t: 0, hi: +(localStorage.getItem('marvin.vogonHi') || 0) }; wave(A, 0); },
+        init(A) { s = { px: A.W / 2, lives: 3, score: 0, boss: null, bossT: 12, parts: [], state: 'title', t: 0, hi: +(localStorage.getItem('marvin.vogonHi') || 0) }; wave(A, 0); },
         update(A, dt) {
             s.t += dt; s.banner = Math.max(0, s.banner - dt);
             if (A.input.tap) { s.ax = A.input.x; s.sx = s.px; }   // relativ steuern: Bezugspunkt bei jedem Antippen, auch im Titel/Spruch
-            if (s.state === 'win') { s.parts.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.l -= dt; }); s.parts = s.parts.filter(p => p.l > 0); if (s.t > 6 || (s.t > 1.5 && A.input.tap)) { s.state = 'play'; wave(A, s.n + 1); } return; }   // Siegespause
+            if (s.state === 'win') { s.parts.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.l -= dt; }); s.parts = s.parts.filter(p => p.l > 0); if (s.t > 1.5 && A.input.tap) { s.state = 'play'; wave(A, s.n + 1); } return; }   // Siegespause
             if (s.state !== 'play') { if (A.input.tap) { if (s.state === 'over') { this.init(A); s.ax = A.input.x; s.sx = s.px; } s.state = 'play'; s.banner = 2; } return; }
             if (A.paused) return;
             if (s.hold > 0) { s.hold -= dt; return; }
-            if (A.input.tap) s.cool = 0;
             if (A.input.down || A.input.tap) s.px = Math.max(8, Math.min(A.W - 8, s.sx + (A.input.x - s.ax) * 1.3));
-            // Marvin-Energie
-            if (A.input.tap || (A.input.down && VogonWave.auto)) { const c = A.input.tap ? .06 : .1; if ((s.cool -= dt) < 0 && s.energy >= c) { s.cool = .2; s.energy -= c; s.shot.push({ x: s.px, y: PY - 2 }); A.beep(1200, .03); } }
-            else s.energy = Math.min(1, s.energy + dt * .8);
+            if (A.input.tap) { s.shot.push({ x: s.px, y: PY - 2 }); A.beep(1200, .03); }   // jeder Tipp = ein Schuss
             s.shot.forEach(b => b.y -= 230 * dt);
             // Vogonen marschieren: je weniger, desto schneller
             s.step -= dt;
@@ -103,7 +100,7 @@ const VogonWave = (() => {
                 [['c', 30], ['a', 20], ['b', 10]].forEach(([k, p], i) => { spr(A, SPR[k][Math.floor(s.t * 2) & 1], 58, 160 + i * 14); A.text('= ' + p, 76, 167 + i * 14, 6, C, 'left'); });
                 spr(A, BOSS, 57, 202); A.text('= ???', 76, 208, 6, C, 'left');
                 if (s.t % 1 < .6) A.text('TIPPEN', A.W / 2, 240, 7, C);
-                A.text('Irgendwo ziehen = fliegen · Tippen/Halten = schießen', A.W / 2, 262, 6, A.DIM, 'center', '300 Sora, sans-serif');
+                A.text('Irgendwo ziehen = fliegen · Tippen = schießen', A.W / 2, 262, 6, A.DIM, 'center', '300 Sora, sans-serif');
                 return;
             }
             if (s.state === 'over') { A.text('GAME OVER', A.W / 2, 120, 11, C); A.text('Wie erwartet.', A.W / 2, 142, 7, A.DIM, 'center', 'italic 300 Sora, sans-serif'); if (s.t % 1 < .6) A.text('NOCHMAL?', A.W / 2, 185, 7, C); return; }
@@ -123,8 +120,6 @@ const VogonWave = (() => {
             if (s.state !== 'over' && !(s.hold > 0 && s.t % .3 < .15)) spr(A, SHIP, s.px - 6, PY);
             A.rect(0, GROUND, A.W, 1, C);
             for (let i = 0; i < s.lives - 1; i++) spr(A, SHIP, 6 + i * 16, GROUND + 5);
-            A.text('ENERGIE', 112, GROUND + 10, 4, C, 'left');
-            for (let i = 0; i < 10; i++) if (i < Math.floor(s.energy * 10 + .001)) A.rect(112 + i * 6, GROUND + 13, 4, 4, C); else { A.rect(112 + i * 6, GROUND + 13, 4, 1, C); A.rect(112 + i * 6, GROUND + 16, 4, 1, C); }
             if (s.banner > 0 && s.state === 'play') wrap(A, s.msg, 170, `rgba(255,178,92,${Math.min(1, s.banner)})`);
             if (A.paused && s.state === 'play') A.text('PAUSE', A.W / 2, A.H / 2, 9, C);
         },
@@ -133,7 +128,7 @@ const VogonWave = (() => {
     function hurt(A) {
         boom(s.px, PY + 3); A.beep(140, .35, 'sawtooth'); s.bombs = [];
         if (--s.lives <= 0) return over(A);
-        s.msg = s.lives === 1 ? LAST : QUIPS[Math.floor(Math.random() * QUIPS.length)]; s.banner = 3.2; s.hold = 2.2; s.energy = 1;
+        s.msg = s.lives === 1 ? LAST : QUIPS[Math.floor(Math.random() * QUIPS.length)]; s.banner = 3.2; s.hold = 2.2;
     }
     function over(A) { s.state = 'over'; s.t = 0; A.beep(110, .6, 'sawtooth'); if (s.score > s.hi) try { localStorage.setItem('marvin.vogonHi', s.score); } catch (e) {} }
     function wrap(A, msg, y, col) {

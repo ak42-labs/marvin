@@ -19,7 +19,6 @@
 </div>
 <script src="../games/arcade.js"></script>
 <script src="../games/vogon-wave.js"></script>
-<script>VogonWave.auto = new URLSearchParams(location.search).get('feuer') !== 'tippen';   // ?feuer=tippen = nur selbst schießen</script>
 <script>
   const cv = document.getElementById('cv');
   const tog = (b, f) => b.onclick = () => { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); f(on); };
