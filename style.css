@@ -520,3 +520,6 @@ body.done-view #wheel { opacity: .2; filter: saturate(.2); transition: opacity .
 #undo-btn { gap: 4px; }
 #undo-btn .undo-ico { font-size: 29px; display: flex; align-items: center; height: 2.3em; line-height: 1; transform: translateY(-1px); }
 #undo-btn .undo-ico { height: auto; }
+
+/* Marvin Arcade (Doppeltipp): Spielauswahl als Vollbild */
+#arcade { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; z-index: 1000; background: #050302; }

@@ -2,7 +2,7 @@ const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzpc1pni5JmggYzBtUiZ
 // "-latest"-Aliase zeigen automatisch auf das neueste Modell (Google kündigt Wechsel 2 Wochen vorher an).
 // Reihenfolge = Präferenz; ist ein Alias nicht verfügbar, wird der nächste probiert.
 const GEMINI_MODELS = ['gemini-flash-lite-latest', 'gemini-flash-latest'];
-const APP_VERSION = '4.10.0'; // sichtbar in den Einstellungen
+const APP_VERSION = '4.11.0'; // sichtbar in den Einstellungen
 const STORAGE = { geminiKey: 'marvin.geminiKey', token: 'marvin.backendToken', voice: 'marvin.voice', debug: 'marvin.debug', fun: 'marvin.fun', gags: 'marvin.gags' };
 // Status-Schlüssel = Werte im Sheet (Schema v1, apps-script/Code.gs). Anzeige-Namen nur hier.
 const INBOX_STATUS = 'inbox';   // Eingangspuffer, kein sichtbarer Tab
@@ -768,11 +768,14 @@ function initMarvinButton() {
     btn.addEventListener('click', () => {
         if (longPressed) { longPressed = false; return; }
         if (moved) { moved = false; return; }                   // war eine Wisch-/Zitterbewegung, kein Tipp
+        const dbl = Date.now() - lastMarvinTap < 350; lastMarvinTap = Date.now();
+        if (dbl) { cancelListening?.(); try { recognition?.abort(); } catch {} openArcade(); return; } // Doppeltipp = Arcade
         if (recognition) { stopListening ? stopListening() : recognition.stop(); return; }
-        onMarvinTap();                                          // Doppeltipp ist frei (kommt später: eigenes Spiel)
+        onMarvinTap();
     });
 }
 
+let lastMarvinTap = 0;
 function onMarvinTap() {
     {
         if (!getSetting('geminiKey')) { openKeys(); return; }
@@ -795,7 +798,7 @@ const FIRST_WORD_MS = 5000;
 function startListening() {
     let finalText = '';
     let interim = '';
-    let stopped = false;
+    let stopped = false, discard = false;
     let silenceTimer = null;
     const started = Date.now();
 
@@ -831,7 +834,7 @@ function startListening() {
             if (!stopped && Date.now() - started < 60000) { try { begin(); return; } catch {} }
             recognition = null;
             setButtonState('idle');
-            const text = (finalText + ' ' + interim).trim();
+            const text = discard ? '' : (finalText + ' ' + interim).trim();
             if (text) handleInput(text);
         };
         recognition.start();
@@ -844,8 +847,20 @@ function startListening() {
     begin();
     // Tipp während der Aufnahme beendet sie (über recognition.stop) – stopped markieren
     stopListening = finish;
+    cancelListening = () => { discard = true; finish(); };
 }
-let stopListening = null;
+let stopListening = null, cancelListening = null;
+
+// ---------- Marvin Arcade (Doppeltipp, Vollbild mit Spielauswahl games/index.html) ----------
+function openArcade() {
+    if (document.getElementById('arcade')) return;
+    Face.abort();
+    const f = document.createElement('iframe');
+    f.id = 'arcade'; f.title = 'Marvin Arcade';
+    f.src = 'games/index.html' + (getSetting('voice') === 'on' ? '' : '?ton=0');
+    document.body.appendChild(f);
+}
+window.addEventListener('message', (e) => { if (e.data === 'arcade-close') document.getElementById('arcade')?.remove(); });
 
 function showLive(text) {
     if (!text) return;

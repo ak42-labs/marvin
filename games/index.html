@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Marvin Arcade</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Sora:ital,wght@0,300;1,300&display=swap" rel="stylesheet">
+<style>
+  html { background: #050302; }
+  html, body { margin: 0; min-height: 100vh; color: #FFF3E6; font: 10px 'Press Start 2P', monospace;
+    background: linear-gradient(transparent 0 60%, rgba(255,150,50,.08)), repeating-linear-gradient(180deg, rgba(0,0,0,.25) 0 2px, transparent 2px 4px), #050302; }
+  main { max-width: 420px; margin: 0 auto; padding: 56px 24px 40px; text-align: center; }
+  h1 { font-size: 20px; line-height: 1.5; margin: 0 0 6px; color: #FFF3E6; text-shadow: 0 0 10px #FF9A3C, 0 0 24px rgba(255,154,60,.5); }
+  .sub { font: italic 300 13px Sora, sans-serif; color: #9C8C7C; margin: 0 0 40px; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li + li { margin-top: 18px; }
+  a.game { display: block; text-decoration: none; color: #FFF3E6; padding: 20px 16px 16px; border-radius: 22px;
+    border: 1px solid rgba(255,176,96,.45); background: rgba(255,150,50,.07); box-shadow: 0 0 18px rgba(255,154,60,.15) inset; }
+  a.game:active, a.game:focus-visible { background: rgba(255,150,50,.22); outline: none; }
+  a.game b { display: block; font-weight: normal; font-size: 13px; text-shadow: 0 0 8px #FF9A3C; }
+  a.game b::before { content: '▸ '; color: #FFB25C; animation: blink 1s steps(1) infinite; }
+  a.game span { display: block; margin-top: 10px; font: italic 300 13px Sora, sans-serif; color: #C9B9A8; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .coin { margin-top: 44px; color: #9C8C7C; font-size: 9px; animation: blink 1.6s steps(1) infinite; }
+  #close { position: fixed; top: 12px; right: 14px; font: 300 18px Sora, sans-serif; color: #C9B9A8; background: rgba(255,255,255,.04);
+    border: 1px solid rgba(255,243,230,.15); border-radius: 50%; width: 40px; height: 40px; }
+</style></head>
+<body>
+<button id="close" type="button" aria-label="Zurück zu Marvin" hidden>✕</button>
+<main>
+  <h1>MARVIN<br>ARCADE</h1>
+  <p class="sub">Spiele für ein Gehirn von der Größe eines Planeten.</p>
+  <ul id="games"></ul>
+  <p class="coin">INSERT COIN · ODER AUCH NICHT</p>
+</main>
+<script src="list.js"></script>
+<script>
+  const ul = document.getElementById('games');
+  GAMES.forEach(g => {
+    const a = document.createElement('a'); a.className = 'game'; a.href = g.file + location.search;
+    const b = document.createElement('b'); b.textContent = g.name;
+    const s = document.createElement('span'); s.textContent = g.line;
+    a.append(b, s); const li = document.createElement('li'); li.append(a); ul.append(li);
+  });
+  // In Marvin eingebettet: ✕ schließt die Arcade
+  if (window.parent !== window) {
+    const c = document.getElementById('close'); c.hidden = false;
+    c.onclick = () => window.parent.postMessage('arcade-close', '*');
+  }
+</script>
+</body></html>
