@@ -2,7 +2,7 @@ const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzpc1pni5JmggYzBtUiZ
 // "-latest"-Aliase zeigen automatisch auf das neueste Modell (Google kündigt Wechsel 2 Wochen vorher an).
 // Reihenfolge = Präferenz; ist ein Alias nicht verfügbar, wird der nächste probiert.
 const GEMINI_MODELS = ['gemini-flash-lite-latest', 'gemini-flash-latest'];
-const APP_VERSION = '4.11.0'; // sichtbar in den Einstellungen
+const APP_VERSION = '4.11.1'; // sichtbar in den Einstellungen
 const STORAGE = { geminiKey: 'marvin.geminiKey', token: 'marvin.backendToken', voice: 'marvin.voice', debug: 'marvin.debug', fun: 'marvin.fun', gags: 'marvin.gags' };
 // Status-Schlüssel = Werte im Sheet (Schema v1, apps-script/Code.gs). Anzeige-Namen nur hier.
 const INBOX_STATUS = 'inbox';   // Eingangspuffer, kein sichtbarer Tab
@@ -141,8 +141,8 @@ document.addEventListener('DOMContentLoaded', () => {
     renderWheel();
     Face.init({
         say: (text) => say(text),                         // Gag-Sprüche: Text ja, Stimme nein
-        soundOn: () => getSetting('voice') === 'on',      // 8-Bit-Piepser hängen an „Marvin spricht“
-        canIdle: () => mood === 'doze' && !recognition && !busy && !document.querySelector('dialog[open]') && !scrolling,
+        soundOn: () => getSetting('voice') === 'on' && !arcadeOpen(), // 8-Bit-Piepser hängen an „Marvin spricht“, still während Arcade
+        canIdle: () => !arcadeOpen() && mood === 'doze' && !recognition && !busy && !document.querySelector('dialog[open]') && !scrolling,
     });
     // Jede Berührung / jedes Scrollen bricht Leerlauf-Gags ab
     document.addEventListener('pointerdown', () => Face.touch(), true);
@@ -852,15 +852,20 @@ function startListening() {
 let stopListening = null, cancelListening = null;
 
 // ---------- Marvin Arcade (Doppeltipp, Vollbild mit Spielauswahl games/index.html) ----------
+const arcadeOpen = () => !!document.getElementById('arcade'); // solange offen: Gesicht ohne Ton und ohne Autopilot/Gags
 function openArcade() {
-    if (document.getElementById('arcade')) return;
+    if (arcadeOpen()) return;
     Face.abort();
     const f = document.createElement('iframe');
     f.id = 'arcade'; f.title = 'Marvins Spielhölle';
     f.src = 'games/index.html' + (getSetting('voice') === 'on' ? '' : '?ton=0');
     document.body.appendChild(f);
 }
-window.addEventListener('message', (e) => { if (e.data === 'arcade-close') document.getElementById('arcade')?.remove(); });
+window.addEventListener('message', (e) => {
+    if (e.data !== 'arcade-close') return;
+    document.getElementById('arcade')?.remove();
+    window.focus(); // Fokus lag im iframe – ohne ihn bleibt das Gesicht stumm (beep prüft hasFocus)
+});
 
 function showLive(text) {
     if (!text) return;

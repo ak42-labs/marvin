@@ -116,6 +116,36 @@ function assert(c, msg) { if (!c) throw new Error(msg); }
         await sleep(1000);
         assert((await page.locator('canvas#cv').count()) === 1, 'kein Canvas');
     });
+    await test('Arcade offen: Marvins Gesicht still und ohne Gags, nach ✕ wieder Ton', async (b) => {
+        const srv = makeServer();
+        const { ctx, page } = await setup(b, srv, () => ({}));
+        // Töne nur der Hauptseite zählen (Spiele im iframe haben eigene)
+        await ctx.addInitScript(() => {
+            if (window !== top) return;
+            window.__tones = 0;
+            const A = window.AudioContext;
+            window.AudioContext = class extends A { createOscillator() { window.__tones++; return super.createOscillator(); } };
+        });
+        await page.evaluate(() => { localStorage.setItem('marvin.voice', 'on'); localStorage.setItem('marvin.gags', '3'); });
+        await page.reload();
+        await waitFor(async () => (await task(page, 't1')));
+        await sleep(800);
+        const tones = () => page.evaluate(() => window.__tones);
+        const btn = page.locator('#marvin-btn');
+        await btn.click(); await sleep(120); await btn.click();
+        assert(await waitFor(async () => !!(await page.$('#arcade'))), 'keine Arcade');
+        await page.frameLocator('#arcade').locator('a.game').first().waitFor();
+        const t0 = await tones();
+        await page.evaluate(() => { Face.react('done', { hyperspaceEmpty: true }); Face.sync(true); });
+        await sleep(4000);
+        assert(await tones() === t0, `Gesicht piept bei offener Arcade (${await tones() - t0} Töne)`);
+        assert(!(await page.evaluate(() => Face._state().auto)), 'Autopilot läuft bei offener Arcade');
+        await page.frameLocator('#arcade').locator('#close').click();
+        assert(await waitFor(async () => !(await page.$('#arcade'))), 'Arcade schließt nicht');
+        const t1 = await tones();
+        await page.evaluate(() => Face.react('done', { hyperspaceEmpty: true }));
+        assert(await waitFor(async () => (await tones()) > t1, 5000), 'nach ✕ kein Ton mehr');
+    });
     console.log(`\n${results.filter(r => r[0]).length}/${results.length} bestanden`);
     process.exit(results.every(r => r[0]) ? 0 : 1);
 })();
