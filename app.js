@@ -856,7 +856,7 @@ function openArcade() {
     if (document.getElementById('arcade')) return;
     Face.abort();
     const f = document.createElement('iframe');
-    f.id = 'arcade'; f.title = 'Marvin Arcade';
+    f.id = 'arcade'; f.title = 'Marvins Spielhölle';
     f.src = 'games/index.html' + (getSetting('voice') === 'on' ? '' : '?ton=0');
     document.body.appendChild(f);
 }
