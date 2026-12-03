@@ -2,7 +2,7 @@ const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzpc1pni5JmggYzBtUiZ
 // "-latest"-Aliase zeigen automatisch auf das neueste Modell (Google kündigt Wechsel 2 Wochen vorher an).
 // Reihenfolge = Präferenz; ist ein Alias nicht verfügbar, wird der nächste probiert.
 const GEMINI_MODELS = ['gemini-flash-lite-latest', 'gemini-flash-latest'];
-const APP_VERSION = '4.9.0'; // sichtbar in den Einstellungen
+const APP_VERSION = '4.10.0'; // sichtbar in den Einstellungen
 const STORAGE = { geminiKey: 'marvin.geminiKey', token: 'marvin.backendToken', voice: 'marvin.voice', debug: 'marvin.debug', fun: 'marvin.fun', gags: 'marvin.gags' };
 // Status-Schlüssel = Werte im Sheet (Schema v1, apps-script/Code.gs). Anzeige-Namen nur hier.
 const INBOX_STATUS = 'inbox';   // Eingangspuffer, kein sichtbarer Tab
@@ -11,6 +11,8 @@ const TODO = 'todo';
 const ON_HOLD = 'on_hold';
 const PROVIANT = 'shopping';
 const DONE_STATUS = 'done';
+const CARGO = 'cargo'; // Laderaum: gekaufter Proviant (keine Spalte, nur Ansicht wie „42“)
+const isSideView = v => v === DONE_STATUS || v === CARGO;
 const TARGET_STATUSES = [TODO, BACKLOG, ON_HOLD];
 
 const STATUS_LABELS = {
@@ -40,6 +42,16 @@ const aisleIdFromName = name => {
     return (aisles.find(a => a.name.toLowerCase() === n || a.id === n) || {}).id || '';
 };
 const isBoughtProviant = t => t.status === DONE_STATUS && !!t.aisle_id;
+const sameItem = (a, b) => String(a.title || '').trim().toLowerCase() === String(b.title || '').trim().toLowerCase();
+// Laderaum: jeder gekaufte Artikel nur einmal (neuester), ohne Artikel, die gerade auf der Einkaufsliste stehen
+function cargoItems() {
+    const open = allTasks.filter(t => t.status === PROVIANT);
+    const out = [];
+    allTasks.filter(isBoughtProviant)
+        .sort((a, b) => String(b.status_since || b.updated_at || '').localeCompare(String(a.status_since || a.updated_at || '')))
+        .forEach(t => { if (!open.some(o => sameItem(o, t)) && !out.some(o => sameItem(o, t))) out.push(t); });
+    return out;
+}
 
 // Marvins feste Sätze (zufällig gewählt, nie zweimal hintereinander derselbe)
 const LINES = {
@@ -74,6 +86,7 @@ const LINES = {
         'Abgehakt. Die Einkaufsliste schrumpft, die Leere nicht.',
     ],
     eventTap: ['Termine erledigen sich selbst. Wie alles.', 'Lange drücken zum Bearbeiten. Ein Termin vergeht ohnehin.', 'Den kann man nicht abhaken. Nur aussitzen.'],
+    restock: ['Zurück auf die Liste. Der ewige Kreislauf.', 'Schon wieder. Wie originell.', 'Nachschub. Natürlich.'],
     doneTap: ['Schon erledigt. Lange drücken, falls du es bereust.'],
     moveAgain: [
         'Schon wieder diese Aufgabe. Wir kennen uns inzwischen gut.', 'Zum x-ten Mal verschoben. Ich sehe, wohin das führt. Nirgendwohin.',
@@ -1439,7 +1452,10 @@ function initEditor() {
             return;
         }
         dialog.close('delete');
+        // Laderaum: endgültig – auch ältere Einkäufe desselben Artikels (hält das Sheet kurz)
+        const dups = isBoughtProviant(item) ? allTasks.filter(t => t !== item && isBoughtProviant(t) && sameItem(t, item)) : [];
         deleteTaskNow(item, pick(LINES.deleted));
+        dups.forEach(t => deleteTaskNow(t, null, { quiet: true }));
     });
 
     dialog.addEventListener('close', () => {
@@ -1524,6 +1540,9 @@ function setStatus(task, status, extra = {}) {
     } else if (status === DONE_STATUS) {
         say(pick(LINES.done), { voice: true });
         Face.react('done', { hyperspaceEmpty });
+    } else if (status === PROVIANT && before.status === DONE_STATUS) {
+        Face.react('move');
+        say(pick(LINES.restock));
     } else if (countMove(task) === 5) {
         Face.react('move');
         say(pick(LINES.moveAgain), { voice: true });
@@ -1578,7 +1597,7 @@ function initWheel() {
         if (Math.abs(dx) < 40) return;
         wheelSwiped = true;
         setTimeout(() => { wheelSwiped = false; }, 50);
-        const base = currentStatus === DONE_STATUS ? previousStatus : currentStatus;
+        const base = isSideView(currentStatus) ? previousStatus : currentStatus;
         const next = WHEEL[WHEEL.indexOf(base) + (dx < 0 ? 1 : -1)];
         if (next) switchTab(next);
     });
@@ -1589,11 +1608,11 @@ let wheelSwiped = false;
 function renderWheel() {
     const wheel = document.getElementById('wheel');
     const W = wheel.clientWidth || 358;
-    const activeIndex = WHEEL.indexOf(currentStatus === DONE_STATUS ? previousStatus : currentStatus);
+    const activeIndex = WHEEL.indexOf(isSideView(currentStatus) ? previousStatus : currentStatus);
     wheel.querySelectorAll('button').forEach((b, i) => {
         const d = i - activeIndex;
         const st = b.style;
-        const isActive = d === 0 && currentStatus !== DONE_STATUS;
+        const isActive = d === 0 && !isSideView(currentStatus);
         b.className = 'glass' + (d === 0 ? (isActive ? ' active' : ' dim') : ' dim');
         b.setAttribute('aria-selected', String(isActive));
         st.padding = '0'; st.pointerEvents = ''; st.opacity = '1';
@@ -1622,15 +1641,15 @@ function switchTab(status) {
 
 // Wischen: dir +1 = Spalte rechts davon, -1 = links
 function rotateWheel(dir) {
-    const base = currentStatus === DONE_STATUS ? previousStatus : currentStatus;
+    const base = isSideView(currentStatus) ? previousStatus : currentStatus;
     const next = WHEEL[WHEEL.indexOf(base) + dir];
     if (next) switchTab(next);
 }
 
 let previousStatus = TODO;
 function toggleDone() {
-    if (currentStatus === DONE_STATUS) switchTab(previousStatus);
-    else { previousStatus = currentStatus; switchTab(DONE_STATUS); }
+    if (isSideView(currentStatus)) switchTab(previousStatus);
+    else { previousStatus = currentStatus; switchTab(currentStatus === PROVIANT ? CARGO : DONE_STATUS); }
 }
 
 // ---------- Datum & Dringlichkeit ----------
@@ -1686,7 +1705,7 @@ function renderTasks() {
     container.replaceChildren();
     const view = currentStatus;
 
-    let list = allTasks.filter(t => viewOf(t) === view).map(t => ({ t, u: urgency(t) }));
+    let list = (view === CARGO ? cargoItems() : allTasks.filter(t => viewOf(t) === view)).map(t => ({ t, u: urgency(t) }));
     if (view === DONE_STATUS) list = list.filter(({ t }) => !isBoughtProviant(t)); // Gekauftes zählt nicht in „42“
     // Termine: innerhalb der Frist im Hyperraum, weiter weg im Planetenhirn (kein Status, aus dem Datum)
     if (view === TODO || view === BACKLOG) {
@@ -1698,6 +1717,8 @@ function renderTasks() {
     if (view === DONE_STATUS) {
         list.sort((a, b) => String(b.t.status_since || b.t.updated_at || '').localeCompare(String(a.t.status_since || a.t.updated_at || '')));
         list = list.slice(0, 50);
+    } else if (view === CARGO) {
+        // schon sortiert (zuletzt gekauft zuerst)
     } else if (view === PROVIANT) {
         list.sort((a, b) => abtIndex(a.t) - abtIndex(b.t)); // Laufweg
     } else {
@@ -1706,18 +1727,18 @@ function renderTasks() {
 
     const label = STATUS_LABELS[view];
     const sub = document.getElementById('status-sub');
-    if (view === DONE_STATUS) { // „42“-Ansicht: eigene Überschrift, Drehrad gedimmt
+    if (isSideView(view)) { // „42“ / Laderaum: eigene Überschrift, Drehrad gedimmt
         sub.textContent = '';
-        const h = document.createElement('span'); h.className = 'done-head'; h.textContent = 'Abgehakt';
+        const h = document.createElement('span'); h.className = 'done-head'; h.textContent = view === CARGO ? 'Laderaum' : 'Abgehakt';
         sub.append(h);
     } else sub.textContent = label.sub;
-    document.body.classList.toggle('done-view', view === DONE_STATUS);
+    document.body.classList.toggle('done-view', isSideView(view));
     document.getElementById('status-count').textContent = String(list.length);
 
     if (!list.length) {
         const empty = document.createElement('p');
         empty.className = 'empty-state';
-        empty.textContent = view === PROVIANT ? 'Nichts zu kaufen. Selbst der Kühlschrank ist zufrieden.' : 'Leer. Marvin ist fast beeindruckt.';
+        empty.textContent = view === CARGO ? 'Laderaum leer. Wie das Universum.' : view === PROVIANT ? 'Nichts zu kaufen. Selbst der Kühlschrank ist zufrieden.' : 'Leer. Marvin ist fast beeindruckt.';
         container.appendChild(empty);
     }
     let sepShown = new Set();
@@ -1740,8 +1761,8 @@ function renderTasks() {
 
     const doneLink = document.getElementById('done-link');
     const doneCount = allTasks.filter(t => t.status === DONE_STATUS && !isBoughtProviant(t)).length;
-    doneLink.hidden = view === PROVIANT;
-    doneLink.textContent = view === DONE_STATUS ? '← ZURÜCK' : `42 · ${doneCount}`;
+    doneLink.hidden = false;
+    doneLink.textContent = isSideView(view) ? '← ZURÜCK' : view === PROVIANT ? `LADERAUM · ${cargoItems().length}` : `42 · ${doneCount}`;
 }
 
 function abtIndex(t) {
@@ -1784,7 +1805,7 @@ function buildCard(task, u) {
     card.appendChild(ring);
 
     if (String(task.id).startsWith('pending-')) card.classList.add('pending');
-    else attachGestures(card, task, prov ? 'prov' : task.status === DONE_STATUS ? 'done' : 'task');
+    else attachGestures(card, task, prov ? 'prov' : currentStatus === CARGO ? 'cargo' : task.status === DONE_STATUS ? 'done' : 'task');
     return card;
 }
 
@@ -1832,7 +1853,7 @@ function attachGestures(card, item, kind) {
             fired = true;
             reset();
             if (navigator.vibrate) navigator.vibrate(30);
-            openForm(item, kind === 'event' ? 'event' : kind === 'prov' ? 'prov' : 'task');
+            openForm(item, kind === 'event' ? 'event' : (kind === 'prov' || kind === 'cargo') ? 'prov' : 'task');
             guardEditor();
         }, LONG_PRESS);
     });
@@ -1892,6 +1913,7 @@ function guardEditor() {
 function onCardTap(card, item, kind) {
     if (kind === 'event') { say(pick(LINES.eventTap)); return; }
     if (kind === 'done') { say(pick(LINES.doneTap)); return; }
+    if (kind === 'cargo') { setStatus(item, PROVIANT); return; } // Laderaum -> wieder auf die Einkaufsliste
     if (kind === 'prov') {
         card.classList.add('bought'); // verglüht
         setTimeout(() => setStatus(item, DONE_STATUS), 450);

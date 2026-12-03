@@ -53,3 +53,11 @@ Status: umgesetzt in 4.4.0
 Status: umgesetzt in 4.2.0
 - **Spaß-Modus** = Gag-Schalter. **Aus:** keine Leerlauf-Gags, keine Spiele/Easter Eggs. **Bleibt:** Grundzustände (dösen, zuhören, grübeln, sprechen) und Reaktionen auf Aktionen (Erledigt-Sterne, Gelöscht-X, Schock/Böse) – die sind Rückmeldung, kein Gag.
 - **Marvin spricht** = nur die Stimme. Aus: Sprüche stehen weiter als Text in der Marvin-Zeile.
+
+## 9. Laderaum (gekaufter Proviant)
+Status: umgesetzt in 4.10.0
+- Im Proviant steht unten der Link **„LADERAUM · n“** (wie „42 · n“ bei den Aufgaben). Er öffnet die Ansicht „Laderaum“ (Drehrad gedimmt, Link wird „← ZURÜCK“).
+- Inhalt: gekaufter Proviant (`done` mit `aisle_id`), zuletzt gekauft zuerst, **jeder Artikel nur einmal** (Groß/Klein egal); was gerade auf der Einkaufsliste steht, fehlt hier.
+- **Tippen** = zurück auf die Einkaufsliste (dieselbe Zeile wird wieder `shopping`, keine neue Zeile; gleiche Abteilung). Marvin-Zeile z.B. „Schon wieder. Wie originell.“, „Keine Panik ↺“ wie überall.
+- **Lange drücken** = Bearbeiten (Proviant-Formular), dort **Löschen** (2× tippen) = endgültig, inkl. älterer Einkäufe desselben Artikels (hält das Sheet kurz).
+- Kein Wischen, keine eigene Spalte im Drehrad (Gestenregel ux-v3 §1 bleibt).
