@@ -95,11 +95,11 @@ function assert(c, msg) { if (!c) throw new Error(msg); }
         assert(await waitFor(async () => !!(await page.$('#arcade'))), 'keine Arcade');
         const fr = page.frameLocator('#arcade');
         assert(await waitFor(async () => (await fr.locator('a.game').count()) >= 2), 'Spiele fehlen');
-        await page.screenshot({ path: process.env.SHOT1 || '/dev/null' });
+        if (process.env.SHOT1) await page.screenshot({ path: process.env.SHOT1 });
         await fr.locator('a.game', { hasText: 'VOGON' }).click();
         assert(await waitFor(async () => (await fr.locator('canvas#cv').count()) === 1), 'Spiel lädt nicht');
         await sleep(1500);
-        await page.screenshot({ path: process.env.SHOT2 || '/dev/null' });
+        if (process.env.SHOT2) await page.screenshot({ path: process.env.SHOT2 });
         await fr.locator('#x').click();
         assert(await waitFor(async () => (await fr.locator('a.game').count()) >= 2), '✕ im Spiel führt nicht zur Auswahl');
         await fr.locator('#close').click();
