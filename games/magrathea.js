@@ -11,16 +11,20 @@ const Magrathea = (() => {
     const MAXANG = 1.1, MAXT = 50;   // größte Neigung (rad), voller Schub
     const LIMIT = { vy: 15, vx: 8, ang: .22 };   // sanft = langsamer als das, fast aufrecht
     const CRASH = ['Ein neuer Krater. Stand nicht im Bauplan.', 'Ich sagte: sanft. Niemand hört mir zu.', 'Die Schwerkraft gewinnt. Wie immer.',
-        'Aufgeschlagen. Der Planet hat es kaum bemerkt.', 'Das war kein Landen. Das war Geologie.'];
+        'Aufgeschlagen. Der Planet hat es kaum bemerkt.', 'Das war kein Landen. Das war Geologie.',
+        'Bruchlandung. Betonung auf Bruch.', 'Der Bauplan sah hier eine Wiese vor.', 'Trümmer. Wieder einmal Trümmer.', 'Auch eine Art anzukommen.',
+        'Hätte man mich gefragt. Hat man aber nicht.', 'Neuer Rekord im Senkrechtfallen.', 'Ein Gebirge mehr. Gern geschehen.', 'Die Kapsel ist hin. Ich leider nicht.'];
     const LANDED = ['Gelandet. Ich bin kaum zu bremsen.', 'Sanft wie ein Formular in Triplikat.', 'Der Planet ist ohnehin noch nicht fertig.',
-        'Aufgesetzt. Applaus wäre unangebracht.', 'Ein Gehirn wie ein Planet. Und ich parke.'];
+        'Aufgesetzt. Applaus wäre unangebracht.', 'Ein Gehirn wie ein Planet. Und ich parke.',
+        'Gelandet. Erwarten Sie keinen Jubel.', 'Sicher unten. Wie langweilig.', 'Der Boden hält. Vorerst.', 'Perfekt. Ich bin trotzdem deprimiert.',
+        'Eine Landung. Wie aufregend für Sie.', 'Hier hätte auch ein Fjord sein können.', 'Zweiundvierzig Punkte für Haltung.'];
     const LAST = 'Das letzte Leben. Endlich ein Lichtblick.';
     const keys = {}, touch = new Map(), tiltNow = { g: 0, b: 0, ok: false };   // touch: Finger-ID → Aufsetzpunkt + Werte von da
     let kTap = false, s, mode = 'normal';
     try { mode = localStorage.getItem('marvin.magratheaMode') || 'normal'; } catch (e) {}
 
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-    const pick = a => a[Math.floor(Math.random() * a.length)];
+    let lastMsg; const pick = a => { let m; do m = a[Math.floor(Math.random() * a.length)]; while (m === lastMsg); return lastMsg = m; };   // nie zweimal derselbe Spruch hintereinander
     function terrain(A, n) {   // zackiges Gelände mit drei flachen Landeflächen, je eine pro Drittel
         const ws = [Math.max(24, 36 - n * 2), Math.max(18, 27 - n * 2), Math.max(13, 19 - n)];
         const reg = [0, 1, 2].sort(() => Math.random() - .5);
