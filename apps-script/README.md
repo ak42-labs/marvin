@@ -8,7 +8,7 @@ Version prüfen: Web-App-URL im Browser öffnen -> „Marvin Backend <BACKEND_VE
 
 | Tabelle | Spalten | Hinweise |
 |---|---|---|
-| `tasks` | `id`, `title`, `status`, `category_id`, `due_date`, `notes`, `aisle_id`, `source`, `created_at`, `updated_at`, `status_since` | `status` ∈ `inbox` · `backlog` · `todo` · `on_hold` · `shopping` · `done`. `due_date` = YYYY-MM-DD. `source` ∈ `app` · `google_tasks` · `sheet`. `status_since` nur bei echtem Statuswechsel. |
+| `tasks` | `id`, `title`, `status`, `category_id`, `due_date`, `notes`, `aisle_id`, `source`, `created_at`, `updated_at`, `status_since`, `sort` | `status` ∈ `inbox` · `backlog` · `todo` · `on_hold` · `shopping` · `done`. `due_date` = YYYY-MM-DD. `source` ∈ `app` · `google_tasks` · `sheet`. `status_since` nur bei echtem Statuswechsel. `sort` = von Hand gezogene Reihenfolge (leer = automatisch). |
 | `categories` | `id`, `name`, `sort` | `tasks.category_id` → `categories.id`. Umbenennen = nur `name` ändern. |
 | `shop_aisles` | `id`, `name`, `sort`, `store` | Laufweg-Reihenfolge über `sort`. Wechselt `store` (z.B. `supermarket` → `drogerie`), zeigt die App eine Trennlinie. |
 | `shop_items` | `name`, `aisle_id` | Gemerkte Abteilung je Artikel (pflegt die App). |

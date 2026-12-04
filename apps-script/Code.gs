@@ -1,9 +1,9 @@
 // Marvin Backend – Schema v1 (englisch, snake_case; jedes Blatt = eine Tabelle). Siehe apps-script/README.md.
-const BACKEND_VERSION = '1.1.0'; // bei jeder Änderung erhöhen; sichtbar über die Web-App-URL im Browser
+const BACKEND_VERSION = '1.2.0'; // bei jeder Änderung erhöhen; sichtbar über die Web-App-URL im Browser
 
 // Tabellen und ihre Spalten (Reihenfolge = Spaltenreihenfolge im Blatt)
 const SCHEMA = {
-  tasks:       ['id', 'title', 'status', 'category_id', 'due_date', 'notes', 'aisle_id', 'source', 'created_at', 'updated_at', 'status_since'],
+  tasks:       ['id', 'title', 'status', 'category_id', 'due_date', 'notes', 'aisle_id', 'source', 'created_at', 'updated_at', 'status_since', 'sort'],
   categories:  ['id', 'name', 'sort'],
   shop_aisles: ['id', 'name', 'sort', 'store'],
   shop_items:  ['name', 'aisle_id'],
@@ -12,7 +12,7 @@ const SCHEMA = {
 };
 // Feste Status-Schlüssel (Anzeige-Namen leben in der App)
 const STATUSES = ['inbox', 'backlog', 'todo', 'on_hold', 'shopping', 'done'];
-const TASK_EDITABLE = ['title', 'status', 'category_id', 'due_date', 'notes', 'aisle_id'];
+const TASK_EDITABLE = ['title', 'status', 'category_id', 'due_date', 'notes', 'aisle_id', 'sort'];
 const EVENT_CATEGORY_TAG = 'marvin_category_id';
 
 function doPost(e) {

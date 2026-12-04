@@ -180,6 +180,8 @@ main {
 }
 
 .card.dragging { transition: none; }
+/* Hoch/Runter: kurz halten hebt die Karte an */
+.card.lifted { z-index: 5; transform: scale(1.03); box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 18px 36px rgba(0,0,0,.6), 0 0 0 1px rgba(255,200,140,.25); }
 .card.pending { opacity: .55; }
 
 .card-title {

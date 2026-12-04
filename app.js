@@ -2,7 +2,7 @@ const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzpc1pni5JmggYzBtUiZ
 // "-latest"-Aliase zeigen automatisch auf das neueste Modell (Google kündigt Wechsel 2 Wochen vorher an).
 // Reihenfolge = Präferenz; ist ein Alias nicht verfügbar, wird der nächste probiert.
 const GEMINI_MODELS = ['gemini-flash-lite-latest', 'gemini-flash-latest'];
-const APP_VERSION = '4.11.1'; // sichtbar in den Einstellungen
+const APP_VERSION = '4.12.0'; // sichtbar in den Einstellungen
 const STORAGE = { geminiKey: 'marvin.geminiKey', token: 'marvin.backendToken', voice: 'marvin.voice', debug: 'marvin.debug', fun: 'marvin.fun', gags: 'marvin.gags' };
 // Status-Schlüssel = Werte im Sheet (Schema v1, apps-script/Code.gs). Anzeige-Namen nur hier.
 const INBOX_STATUS = 'inbox';   // Eingangspuffer, kein sichtbarer Tab
@@ -1741,8 +1741,10 @@ function renderTasks() {
         // schon sortiert (zuletzt gekauft zuerst)
     } else if (view === PROVIANT) {
         list.sort((a, b) => abtIndex(a.t) - abtIndex(b.t)); // Laufweg
+        manualOrder(list, t => t.aisle_id || '');
     } else {
         list.sort((a, b) => a.u.rank - b.u.rank); // stabil: innerhalb gleicher Stufe Sheet-Reihenfolge
+        manualOrder(list, () => '');
     }
 
     const label = STATUS_LABELS[view];
@@ -1783,6 +1785,50 @@ function renderTasks() {
     const doneCount = allTasks.filter(t => t.status === DONE_STATUS && !isBoughtProviant(t)).length;
     doneLink.hidden = false;
     doneLink.textContent = isSideView(view) ? '← ZURÜCK' : view === PROVIANT ? `LADERAUM · ${cargoItems().length}` : `42 · ${doneCount}`;
+}
+
+// Von Hand verschobene Einträge (tasks.sort) tauschen nur untereinander ihre Plätze;
+// alles ohne „sort“ (z.B. neu Eingetragenes) bleibt an seiner automatischen Stelle.
+function manualOrder(list, group) {
+    const slots = new Map();
+    list.forEach((x, i) => {
+        if (!x.t || x.t.sort === '' || x.t.sort == null) return;
+        const g = group(x.t);
+        if (!slots.has(g)) slots.set(g, []);
+        slots.get(g).push(i);
+    });
+    slots.forEach(idx => {
+        const items = idx.map(i => list[i]).sort((a, b) => Number(a.t.sort) - Number(b.t.sort));
+        idx.forEach((i, k) => { list[i] = items[k]; });
+    });
+}
+
+// Nach dem Hoch/Runter-Ziehen: Reihenfolge der Gruppe aus der Anzeige übernehmen (Proviant: Abteilung vom Nachbarn)
+function commitOrder(card) {
+    const cards = [...document.querySelectorAll('#task-list .card')];
+    const items = cards.map(c => c._item).filter(Boolean);
+    const moved = card._item, changes = new Map();
+    let group = items;
+    if (moved.status === PROVIANT) {
+        const i = cards.indexOf(card);
+        const near = [...cards.slice(0, i).reverse(), ...cards.slice(i + 1)].find(c => c._item);
+        const aisle = near ? near._item.aisle_id || '' : moved.aisle_id || '';
+        if (aisle !== (moved.aisle_id || '')) {
+            changes.set(moved, { aisle_id: aisle });
+            moved.aisle_id = aisle;
+            if (aisle) rememberArtikel(moved.title, aisle);
+        }
+        group = items.filter(t => (t.aisle_id || '') === aisle);
+    }
+    group.forEach((t, k) => {
+        if (Number(t.sort) === k + 1 && t.sort !== '') return;
+        t.sort = k + 1;
+        changes.set(t, { ...(changes.get(t) || {}), sort: k + 1 });
+    });
+    if (!changes.size) return;
+    enqueue('updateTasks', { items: [...changes].map(([t, c]) => ({ id: t.id, changes: c })) });
+    renderTasks();
+    saveCache();
 }
 
 function abtIndex(t) {
@@ -1850,25 +1896,39 @@ function buildEventCard(ev, u) {
 
 const EDGE = 24;        // Rand frei lassen (Android-Zurück-Geste)
 const SWIPE_SHARE = 0.6; // Verschieben erst ab 40 % der Kartenbreite (mind. 130 px) – sonst zählt es als Bereichswechsel-Versuch
-const LONG_PRESS = 450; // ms bis Bearbeiten
+const LONG_PRESS = 550; // ms bis Bearbeiten (Finger bleibt still)
+const LIFT = 250;       // ms bis die Karte sich anhebt (dann hoch/runter ziehen)
 const TAP_SLOP = 8;     // mehr Bewegung = kein Tipp (Scrollen)
 
 function attachGestures(card, item, kind) {
     let x0 = 0, y0 = 0, dx = 0, active = false, fired = false, moved = false, horizontal = false, timer = null;
+    let liftTimer = null, lifted = false, vertical = false, top0 = 0;
+    const canLift = kind === 'task' || kind === 'prov';
+    if (canLift) card._item = item;
 
     const reset = () => {
-        clearTimeout(timer);
-        card.classList.remove('pressing', 'dragging', 'armed');
+        clearTimeout(timer); clearTimeout(liftTimer);
+        card.classList.remove('pressing', 'dragging', 'armed', 'lifted');
         card.style.opacity = '';
         card.style.transform = '';
-        active = false;
+        active = false; lifted = false; vertical = false;
     };
+
+    // Angehoben: Browser darf nicht scrollen, der Finger zieht die Karte
+    card.addEventListener('touchmove', (e) => { if (lifted) e.preventDefault(); }, { passive: false });
 
     card.addEventListener('pointerdown', (e) => {
         if (e.clientX < EDGE || e.clientX > window.innerWidth - EDGE) return;
         x0 = e.clientX; y0 = e.clientY; dx = 0;
-        active = true; fired = false; moved = false; horizontal = false;
+        active = true; fired = false; moved = false; horizontal = false; lifted = false; vertical = false;
         card.classList.add('pressing');
+        if (canLift) liftTimer = setTimeout(() => {
+            if (moved) return;
+            lifted = true; top0 = card.offsetTop;
+            card.classList.add('lifted');
+            try { card.setPointerCapture(e.pointerId); } catch {}
+            if (navigator.vibrate) navigator.vibrate(12);
+        }, LIFT);
         timer = setTimeout(() => {
             fired = true;
             reset();
@@ -1885,11 +1945,20 @@ function attachGestures(card, item, kind) {
         if (Math.abs(dx) > TAP_SLOP || Math.abs(dy) > TAP_SLOP) {
             moved = true;
             clearTimeout(timer);
+            if (!lifted) clearTimeout(liftTimer);
             card.classList.remove('pressing');
+        }
+        if (lifted && !horizontal && (vertical || (Math.abs(dy) > TAP_SLOP && Math.abs(dy) >= Math.abs(dx)))) {
+            vertical = true;
+            card.classList.add('dragging');
+            dragVertical(card, e.clientY);
+            card.style.transform = `translateY(${dy - (card.offsetTop - top0)}px) scale(1.03)`;
+            return;
         }
         if (!horizontal && Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { reset(); return; } // Scrollen
         if (kind === 'task' && Math.abs(dx) > TAP_SLOP && Math.abs(dx) > Math.abs(dy)) {
             horizontal = true;
+            card.classList.remove('lifted');
             card.classList.add('dragging');
             card.style.transform = `translateX(${dx}px) rotate(${dx / 40}deg)`;
             // ab der Verschiebe-Schwelle sichtbar „losgelöst“ (blasser) – loslassen = verschieben
@@ -1903,9 +1972,10 @@ function attachGestures(card, item, kind) {
 
     card.addEventListener('pointerup', () => {
         if (!active) return;
-        const wasMoved = moved, d = dx;
+        const wasMoved = moved, d = dx, wasVertical = vertical, from = top0;
         reset();
         if (fired) return;
+        if (wasVertical) { if (card.offsetTop !== from) setTimeout(() => commitOrder(card), 200); return; }
         if (!wasMoved) { onCardTap(card, item, kind); return; }
         if (kind !== 'task' || !horizontal) return;
         const i = TASK_WHEEL.indexOf(viewOf(item));
@@ -1914,8 +1984,27 @@ function attachGestures(card, item, kind) {
         if (target) setStatus(item, target);
     });
 
-    ['pointercancel', 'pointerleave'].forEach(ev => card.addEventListener(ev, () => { if (active) reset(); }));
+    ['pointercancel', 'pointerleave'].forEach(ev => card.addEventListener(ev, () => { if (active && !lifted) reset(); }));
+    card.addEventListener('pointercancel', () => { if (active && lifted) { const v = vertical, f = top0; reset(); if (v && card.offsetTop !== f) commitOrder(card); } });
     card.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+
+// Angehobene Karte an Nachbarn vorbeischieben; der Nachbar gleitet sanft auf seinen neuen Platz
+function dragVertical(card, y) {
+    const swap = (other, before) => {
+        const t0 = other.getBoundingClientRect().top;
+        card.parentElement.insertBefore(card, before ? other : other.nextSibling);
+        const d = t0 - other.getBoundingClientRect().top;
+        other.style.transition = 'none';
+        other.style.transform = `translateY(${d}px)`;
+        other.offsetHeight; // Reflow
+        other.style.transition = '';
+        other.style.transform = '';
+    };
+    const mid = el => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; };
+    let prev = card.previousElementSibling, next = card.nextElementSibling;
+    if (prev && y < mid(prev)) swap(prev, true);
+    else if (next && y > mid(next)) swap(next, false);
 }
 
 // Finger hält nach langem Drücken noch: Dialog erst nach dem Loslassen bedienbar (sonst markiert Android Text darunter)

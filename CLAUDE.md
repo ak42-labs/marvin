@@ -102,8 +102,8 @@ Marvin darf NIEMALS ausschweifende Prosa, höfliche Floskeln ("Wie kann ich helf
 
 ---
 
-## 6. STATUS (Stand 03.12.2026: App 4.11.0, Backend 1.1.0)
-*   Läuft live: Drehrad + Karten, Sprache -> Gemini -> Sheet/Kalender, Proviant, Google-Tasks-Import (Hintergrund, 1×/h), Augen UX v4 (runde + Arcade-Welt, Autopilot, Spaß-Regler), Deep-Thought-Zeile + Datenalter, Ziehen zum Aktualisieren, Einstellungen + Schlüssel-Dialog, Debug-Modus mit Zeitmessung (`info.ms`), Offline-Modus (Warteschlange `marvin.outbox`, `⟳ n`, Sprache ohne Netz, Zeitlimit 8 s), Laderaum (gekaufter Proviant: wiederkaufen / endgültig löschen), Marvin Arcade (Doppeltipp → Spielauswahl `games/`; neues Spiel = Seite + Zeile in `games/list.js`).
+## 6. STATUS (Stand 04.12.2026: App 4.12.0, Backend 1.2.0)
+*   Läuft live: Drehrad + Karten, Sprache -> Gemini -> Sheet/Kalender, Proviant, Google-Tasks-Import (Hintergrund, 1×/h), Augen UX v4 (runde + Arcade-Welt, Autopilot, Spaß-Regler), Deep-Thought-Zeile + Datenalter, Ziehen zum Aktualisieren, Einstellungen + Schlüssel-Dialog, Debug-Modus mit Zeitmessung (`info.ms`), Offline-Modus (Warteschlange `marvin.outbox`, `⟳ n`, Sprache ohne Netz, Zeitlimit 8 s), Laderaum (gekaufter Proviant: wiederkaufen / endgültig löschen), Hoch/Runter-Ziehen (halten + ziehen, `tasks.sort`), Marvin Arcade (Doppeltipp → Spielauswahl `games/`; neues Spiel = Seite + Zeile in `games/list.js`).
 *   Ladezeit ~2,5–3,5 s (Backend ~1 s, Rest Netz/Kaltstart Google).
 *   **Versionsgeschichte:** `docs/changelog.md` (bei jedem Release dort eintragen, nicht hier).
 *   Releases: `APP_VERSION` (`app.js`) + `CACHE` (`sw.js`) erhöhen; Backend: `BACKEND_VERSION` erhöhen und Armin die Deploy-Schritte nennen (`apps-script/README.md`).
