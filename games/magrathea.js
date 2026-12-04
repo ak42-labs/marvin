@@ -13,11 +13,13 @@ const Magrathea = (() => {
     const CRASH = ['Ein neuer Krater. Stand nicht im Bauplan.', 'Ich sagte: sanft. Niemand hört mir zu.', 'Die Schwerkraft gewinnt. Wie immer.',
         'Aufgeschlagen. Der Planet hat es kaum bemerkt.', 'Das war kein Landen. Das war Geologie.',
         'Bruchlandung. Betonung auf Bruch.', 'Der Bauplan sah hier eine Wiese vor.', 'Trümmer. Wieder einmal Trümmer.', 'Auch eine Art anzukommen.',
-        'Hätte man mich gefragt. Hat man aber nicht.', 'Neuer Rekord im Senkrechtfallen.', 'Ein Gebirge mehr. Gern geschehen.', 'Die Kapsel ist hin. Ich leider nicht.'];
+        'Hätte man mich gefragt. Hat man aber nicht.', 'Ein Gebirge mehr. Gern geschehen.', 'Die Kapsel ist hin. Ich leider nicht.',
+        'Ein Krater mehr. Gut gemacht!', 'Faszinierend. Für einen Seismographen.', 'Das Gelände gewinnt. Wie meistens.', 'Ich hätte gewarnt. Aber wozu?'];
     const LANDED = ['Gelandet. Ich bin kaum zu bremsen.', 'Sanft wie ein Formular in Triplikat.', 'Der Planet ist ohnehin noch nicht fertig.',
         'Aufgesetzt. Applaus wäre unangebracht.', 'Ein Gehirn wie ein Planet. Und ich parke.',
         'Gelandet. Erwarten Sie keinen Jubel.', 'Sicher unten. Wie langweilig.', 'Der Boden hält. Vorerst.', 'Perfekt. Ich bin trotzdem deprimiert.',
-        'Eine Landung. Wie aufregend für Sie.', 'Hier hätte auch ein Fjord sein können.', 'Zweiundvierzig Punkte für Haltung.'];
+        'Eine Landung. Wie aufregend für Sie.', 'Zweiundvierzig Punkte für Haltung.', 'Gelandet. Die Party fällt aus.',
+        'Unten! Wen interessiert’s?', 'Unten angekommen! Wen interessiert’s?', 'Eine Landung. Ich bin so aufgeregt. Sicher nicht!'];
     const LAST = 'Das letzte Leben. Endlich ein Lichtblick.';
     const keys = {}, touch = new Map(), tiltNow = { g: 0, b: 0, ok: false };   // touch: Finger-ID → Aufsetzpunkt + Werte von da
     let kTap = false, s, mode = 'normal';
@@ -26,11 +28,12 @@ const Magrathea = (() => {
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
     let lastMsg; const pick = a => { let m; do m = a[Math.floor(Math.random() * a.length)]; while (m === lastMsg); return lastMsg = m; };   // nie zweimal derselbe Spruch hintereinander
     function terrain(A, n) {   // zackiges Gelände mit drei flachen Landeflächen, je eine pro Drittel
-        const ws = [Math.max(24, 36 - n * 2), Math.max(18, 27 - n * 2), Math.max(13, 19 - n)];
+        const ws = [Math.max(24, 36 - n * 2), Math.max(18, 27 - n * 2), Math.max(14, 19 - n)];   // schmaler je Baustelle; FJORD nie unter 1,5× Kapsel
+        const rough = 80 + Math.min(n, 7) * 10;   // Gelände schroffer je Baustelle (größere Sprünge, steilere Flanken), ab Baustelle 8 gleich
         const reg = [0, 1, 2].sort(() => Math.random() - .5);
         s.pads = PADS.map((p, i) => { const w = ws[i], x1 = Math.round(reg[i] * 60 + 4 + Math.random() * (52 - w)); return { ...p, x1, x2: x1 + w, y: Math.round(220 + Math.random() * 68) }; }).sort((a, b) => a.x1 - b.x1);
         const pts = []; let x = 0, y = 235 + Math.random() * 40;
-        const jag = to => { while (x < to) { pts.push({ x, y }); x += 5 + Math.random() * 7; y = clamp(y + (Math.random() - .5) * 80, PEAK, LOW); } };
+        const jag = to => { while (x < to) { pts.push({ x, y }); x += 5 + Math.random() * 7; y = clamp(y + (Math.random() - .5) * rough, PEAK, LOW); } };
         s.pads.forEach(p => { jag(p.x1 - 3); pts.push({ x: p.x1, y: p.y }, { x: p.x2, y: p.y }); x = p.x2 + 4 + Math.random() * 4; y = p.y + (Math.random() - .5) * 30; });
         jag(A.W); pts.push({ x: A.W, y });
         s.ground = pts;
@@ -43,7 +46,7 @@ const Magrathea = (() => {
     }
     function level(A, n) {
         s.n = n; terrain(A, n);
-        s.g = 16 + Math.min(n, 6) * 1.5; s.fuel = s.fuel0 = Math.max(45, 100 - n * 9);
+        s.g = 16 * (1 + Math.min(Math.floor(n / 2), 4) * .075); s.fuel = s.fuel0 = 100;   // Schwerkraft alle 2 Baustellen +7,5 % (max +30 %), Tank immer voll
         s.x = 20 + Math.random() * (A.W - 40); s.y = 54; s.vx = (Math.random() - .5) * 30; s.vy = 0; s.ang = 0;
         s.state = 'play'; s.banner = 2; s.msg = 'BAUSTELLE ' + (n + 1); s.hold = 0; s.thr = 0; s.low = false;
         s.zero = { ...tiltNow };   // Profi: so wie das Handy jetzt gehalten wird = gerade, kein Gas
