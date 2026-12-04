@@ -7,12 +7,12 @@ const Magrathea = (() => {
     const SHIP = ['...XXX...', '..X...X..', '.X.X.X.X.', '.X.....X.', 'XXXXXXXXX', '.X.XXX.X.', '.X.....X.', 'X.......X', 'X.......X'];   // Kapsel mit Marvins Augen
     const PADS = [{ name: 'WÜSTE', m: 2 }, { name: 'KÜSTE', m: 3 }, { name: 'FJORD', m: 5 }];   // je schmaler, desto mehr Punkte
     const BAR = 1.5, ZONE = 266;   // Dicke Landebalken; ab ZONE = Modus-Wahl (nur Titel/Game Over)
-    const PEAK = 180, LOW = 300;   // Gelände: höchster Gipfel / tiefster Punkt (Meldungen bleiben darüber frei)
+    const PEAK = 160, LOW = 300;   // Gelände: höchster Gipfel / tiefster Punkt (Meldungen bleiben darüber frei)
     const MAXANG = 1.1, MAXT = 50;   // größte Neigung (rad), voller Schub
     const LIMIT = { vy: 15, vx: 8, ang: .22 };   // sanft = langsamer als das, fast aufrecht
     const CRASH = ['Ein neuer Krater. Stand nicht im Bauplan.', 'Ich sagte: sanft. Niemand hört mir zu.', 'Die Schwerkraft gewinnt. Wie immer.',
         'Aufgeschlagen. Der Planet hat es kaum bemerkt.', 'Das war kein Landen. Das war Geologie.'];
-    const LANDED = ['Gelandet. Ich bin überwältigt. Nicht.', 'Sanft wie ein Formular in Triplikat.', 'Der Planet ist ohnehin noch nicht fertig.',
+    const LANDED = ['Gelandet. Ich bin kaum zu bremsen.', 'Sanft wie ein Formular in Triplikat.', 'Der Planet ist ohnehin noch nicht fertig.',
         'Aufgesetzt. Applaus wäre unangebracht.', 'Ein Gehirn wie ein Planet. Und ich parke.'];
     const LAST = 'Das letzte Leben. Endlich ein Lichtblick.';
     const keys = {}, touch = new Map(), tiltNow = { g: 0, b: 0, ok: false };   // touch: Finger-ID → Aufsetzpunkt + Werte von da
@@ -26,7 +26,7 @@ const Magrathea = (() => {
         const reg = [0, 1, 2].sort(() => Math.random() - .5);
         s.pads = PADS.map((p, i) => { const w = ws[i], x1 = Math.round(reg[i] * 60 + 4 + Math.random() * (52 - w)); return { ...p, x1, x2: x1 + w, y: Math.round(220 + Math.random() * 68) }; }).sort((a, b) => a.x1 - b.x1);
         const pts = []; let x = 0, y = 235 + Math.random() * 40;
-        const jag = to => { while (x < to) { pts.push({ x, y }); x += 5 + Math.random() * 7; y = clamp(y + (Math.random() - .5) * 60, PEAK, LOW); } };
+        const jag = to => { while (x < to) { pts.push({ x, y }); x += 5 + Math.random() * 7; y = clamp(y + (Math.random() - .5) * 80, PEAK, LOW); } };
         s.pads.forEach(p => { jag(p.x1 - 3); pts.push({ x: p.x1, y: p.y }, { x: p.x2, y: p.y }); x = p.x2 + 4 + Math.random() * 4; y = p.y + (Math.random() - .5) * 30; });
         jag(A.W); pts.push({ x: A.W, y });
         s.ground = pts;
@@ -59,12 +59,13 @@ const Magrathea = (() => {
                 addEventListener('keydown', e => { if (['ArrowUp', 'ArrowLeft', 'ArrowRight', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); if (!keys[e.key]) kTap = true; keys[e.key] = true; } });
                 addEventListener('keyup', e => { keys[e.key] = false; });
                 const cv = A.ctx().canvas, pos = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * A.W, y: (e.clientY - r.top) / r.height * A.H }; };
-                cv.addEventListener('pointerdown', e => {   // Aufsetzpunkt = aktuelle Neigung und aktuelles Gas, von dort aus stufenlos weiter
+                addEventListener('pointerdown', e => {   // ganze Seite ist Steuerfläche (auch unter dem Bild), nur die Knöpfe nicht. Aufsetzpunkt = aktuelle Neigung/Gas
+                    if (e.target.closest?.('button')) return; kTap = true;
                     const p = pos(e); touch.clear(); touch.set(e.pointerId, { ...p, x0: p.x, y0: p.y, a0: s.ang, t0: s.thr });
-                    if ((s.state === 'title' || s.state === 'over') && p.y > ZONE) { mode = p.x < A.W / 2 ? 'normal' : 'profi'; s.pickMode = true; try { localStorage.setItem('marvin.magratheaMode', mode); } catch (e) {} }
+                    if ((s.state === 'title' || s.state === 'over') && p.y > ZONE && p.y <= A.H) { mode = p.x < A.W / 2 ? 'normal' : 'profi'; s.pickMode = true; try { localStorage.setItem('marvin.magratheaMode', mode); } catch (e) {} }
                 });
-                cv.addEventListener('pointermove', e => { const f = touch.get(e.pointerId); if (f) Object.assign(f, pos(e)); });
-                const up = e => touch.delete(e.pointerId); cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+                addEventListener('pointermove', e => { const f = touch.get(e.pointerId); if (f) Object.assign(f, pos(e)); });
+                const up = e => touch.delete(e.pointerId); addEventListener('pointerup', up); addEventListener('pointercancel', up);
                 addEventListener('deviceorientation', e => { if (e.gamma == null) return; tiltNow.g = e.gamma; tiltNow.b = e.beta; tiltNow.ok = true; });
             }
             s = { lives: 3, score: 0, parts: [], t: 0, hi: +(localStorage.getItem('marvin.magratheaHi') || 0) };
@@ -167,15 +168,15 @@ const Magrathea = (() => {
             }
             if (s.state === 'crashed') say(A, s.msg, 110, 'TIPPEN', s.t > 1.2);
             if (s.state === 'over') { A.text('GAME OVER', A.W / 2, 96, 11, C); say(A, s.msg, 120, 'NOCHMAL?', s.t > 1); modes(A); }
-            if (s.banner > 0 && s.state === 'play') wrap(A, s.msg, 56, `rgba(255,178,92,${Math.min(1, s.banner)})`);
+            if (s.banner > 0 && s.state === 'play') wrap(A, s.msg, 96, `rgba(255,178,92,${Math.min(1, s.banner)})`);
             if (A.paused && s.state === 'play') A.text('PAUSE', A.W / 2, A.H / 2 - 40, 9, C);
         },
     };
     function modes(A) {   // Modus-Wahl unten (Titelbild und Game Over)
         const c = A.ctx(), g = c.createLinearGradient(0, ZONE - 10, 0, ZONE + 14); g.addColorStop(0, 'rgba(7,5,4,0)'); g.addColorStop(1, 'rgba(7,5,4,.92)');
         c.fillStyle = g; c.fillRect(0, ZONE - 10, A.W, A.H - ZONE + 10);   // Gelände dahinter abdunkeln, damit die Schrift lesbar bleibt
-        [['normal', 'FINGER', A.W / 4], ['profi', 'NEIGEN', A.W * .75]].forEach(([m, l, x]) => A.text(l, x, ZONE + 22, 7, mode === m ? C : 'rgba(255,178,92,.3)'));   // intern weiter normal/profi (gespeicherte Wahl bleibt)
-        A.text('◄ ► lenken · ▲ Gas', A.W / 2, ZONE + 40, 7, A.DIM, 'center', '300 Sora, sans-serif');
+        [['normal', 'ARCADE', A.W / 4], ['profi', 'PROFI', A.W * .75]].forEach(([m, l, x]) => A.text(l, x, ZONE + 22, 7, mode === m ? C : 'rgba(255,178,92,.3)'));   // intern weiter normal/profi (gespeicherte Wahl bleibt)
+        A.text((mode === 'profi' ? 'Handy neigen' : 'Finger ziehen') + ':  ◄ ► lenken · ▲ Gas', A.W / 2, ZONE + 40, 7, A.DIM, 'center', '300 Sora, sans-serif');
     }
     function say(A, msg, y, prompt, show) {   // Marvins Spruch: jeder Satz eine Zeile, groß; darunter die Aufforderung (blinkt)
         const n = wrap(A, msg, y, C, 8, true);

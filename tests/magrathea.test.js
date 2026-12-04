@@ -48,6 +48,12 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript' };
     await finger('pointerdown', .3, .5); await finger('pointermove', .3 - 30 / 180, .5); await wait(100);
     d = await D(); ok(Math.abs(d.ang) < .05 && d.thr === 0, `neu aufsetzen macht da weiter, wo man war (Winkel ${d.ang.toFixed(2)})`);
     await finger('pointerup', .13, .5);
+    // Finger unterhalb des Bildes (Leiste neben den Knöpfen) steuert auch
+    const below = (type, dy) => page.evaluate(([type, x, y]) => document.elementFromPoint(x, y).dispatchEvent(new PointerEvent(type, { pointerId: 9, clientX: x, clientY: y, bubbles: true, pointerType: 'touch' })), [type, box.x + 8, box.y + box.height + 30 - dy]);
+    await below('pointerdown', 0); await below('pointermove', 120); await wait(100); d = await D(); await below('pointerup', 120);
+    ok(d.thr === 1, `Finger ganz unten (unter dem Bild) gibt auch Gas (${d.thr.toFixed(2)})`);
+    await page.click('#pause'); await wait(50); await page.click('#pause');
+    ok((await D()).thr === 0, 'Knöpfe unten steuern nicht');
     // Mac: Pfeiltasten
     await page.keyboard.down('ArrowUp'); await wait(400); d = await D(); await page.keyboard.up('ArrowUp');
     ok(d.thr > .9, `Pfeil hoch = Gas (${d.thr.toFixed(2)})`);
