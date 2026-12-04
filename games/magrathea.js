@@ -17,13 +17,13 @@ const Magrathea = (() => {
         'Wieder die Umwelt verschmutzt. Ganz toll!', 'Faszinierend. Für einen Seismographen.', 'Das Gelände gewinnt. Wie überraschend.', 'Ich hätte gewarnt. Aber wozu?'];
     const LANDED = ['Gelandet. Gefeiert wird woanders.', 'Sanft wie ein Formular in Triplikat.', 'Angekommen! Den Planeten interessiert es\n… ohnehin nicht.',
         'Aufgesetzt. Applaus! Wofür?', 'Ein Gehirn wie ein Planet. Und ich parke.',
-        'Nichts zerstört! Erwarten Sie keinen Jubel.', 'Sicher unten. Wie langweilig.', 'Der Boden hält. Vorerst.', 'Perfekt. Ich bin trotzdem deprimiert.',
-        'Noch eine Landung, die keiner braucht.', 'Zweiundvierzig Punkte für Haltung.', 'Wir sind unten! Tiefpunkt neu definiert.',
+        'Nichts zerstört! Erwarte keinen Jubel.', 'Sicher unten. Wie langweilig.', 'Der Boden hält. Vorerst.', 'Perfekt. Ich bin trotzdem deprimiert.',
+        'Eine Landung. Das Universum steht still.\nDoch nicht!', 'Zweiundvierzig Punkte für Haltung.', 'Wir sind unten! Tiefpunkt neu definiert.',
         'Unten angekommen! Wen interessiert’s?', 'Eine Landung. Ich bin so aufgeregt. Sicher nicht!'];
-    const LOW_FUEL = ['Treibstoff fast leer. Wie mein Lebenswille.', 'Der Tank wird leer. Die CO2-Steuer bleibt.', 'Reserve. Ich würde ja sparen. Sie offenbar nicht.',
-        'Treibstoff knapp. Keine Panik. Oder doch.', 'Fast leer. Nachtanken gibt es hier nicht.'];
-    const EMPTY = ['Tank leer. Dafür CO2-neutral.', 'Kein Treibstoff. Die Schwerkraft freut sich.', 'Leer. Wie das Universum. Nur kleiner.',
-        'Tank leer. Die CO2-Steuer zahlen Sie trotzdem.', 'Leer. Ab jetzt nur noch Physik.'];
+    const LOW_FUEL = ['Treibstoff fast leer. Wie mein Lebenswille.', 'Ich liebe dieses Echo im Tank.', 'Reserve. Ich würde sparen. Du offenbar nicht.',
+        'Treibstoff knapp. Keine Panik. Oder doch?', 'Fast leer. Keine Tankstelle in Sicht.'];
+    const EMPTY = ['Tank leer. Endlich CO2-neutral.', 'Treibstoff ade. Die Schwerkraft freut sich.', 'Leer. Wie das Universum. Nur kleiner.',
+        'Kein Treibstoff. CO2-Steuer zahlst du trotzdem.', 'Leer. Ab jetzt nur noch Physik.'];
     const LAST = 'Das letzte Leben. Ein Lichtblick.';
     const keys = {}, touch = new Map(), tiltNow = { g: 0, b: 0, ok: false };   // touch: Finger-ID → Aufsetzpunkt + Werte von da
     let kTap = false, s, mode = 'normal';
