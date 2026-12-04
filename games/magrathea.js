@@ -14,12 +14,16 @@ const Magrathea = (() => {
         'Aufgeschlagen. Der Planet hat es kaum bemerkt.', 'Das war kein Landen. Das war Geologie.',
         'Bruchlandung. Betonung auf Bruch.', 'Der Bauplan sah hier eine Brauerei vor.', 'Trümmer. Wieder einmal Trümmer.', 'Auch eine Art anzukommen.',
         'Hätte man mich gefragt. Hat man aber nicht.', 'Ein Gebirge weniger. Danke dafür!', 'Die Kapsel ist hin. Ich leider nicht.',
-        'Schön die Umwelt verschmutzt. Gut gemacht!', 'Faszinierend. Für einen Seismographen.', 'Das Gelände gewinnt. Wie überraschend.', 'Ich hätte gewarnt. Aber wozu?'];
-    const LANDED = ['Gelandet. Gefeiert wird woanders.', 'Sanft wie ein Formular in Triplikat.', 'Angekommen! Den Planeten interessiert es ohnehin nicht.',
+        'Wieder die Umwelt verschmutzt. Ganz toll!', 'Faszinierend. Für einen Seismographen.', 'Das Gelände gewinnt. Wie überraschend.', 'Ich hätte gewarnt. Aber wozu?'];
+    const LANDED = ['Gelandet. Gefeiert wird woanders.', 'Sanft wie ein Formular in Triplikat.', 'Angekommen! Den Planeten interessiert es\n… ohnehin nicht.',
         'Aufgesetzt. Applaus! Wofür?', 'Ein Gehirn wie ein Planet. Und ich parke.',
         'Nichts zerstört! Erwarten Sie keinen Jubel.', 'Sicher unten. Wie langweilig.', 'Der Boden hält. Vorerst.', 'Perfekt. Ich bin trotzdem deprimiert.',
         'Noch eine Landung, die keiner braucht.', 'Zweiundvierzig Punkte für Haltung.', 'Wir sind unten! Tiefpunkt neu definiert.',
         'Unten angekommen! Wen interessiert’s?', 'Eine Landung. Ich bin so aufgeregt. Sicher nicht!'];
+    const LOW_FUEL = ['Treibstoff fast leer. Wie mein Lebenswille.', 'Der Tank wird leer. Die CO2-Steuer bleibt.', 'Reserve. Ich würde ja sparen. Sie offenbar nicht.',
+        'Treibstoff knapp. Keine Panik. Oder doch.', 'Fast leer. Nachtanken gibt es hier nicht.'];
+    const EMPTY = ['Tank leer. Dafür CO2-neutral.', 'Kein Treibstoff. Die Schwerkraft freut sich.', 'Leer. Wie das Universum. Nur kleiner.',
+        'Tank leer. Die CO2-Steuer zahlen Sie trotzdem.', 'Leer. Ab jetzt nur noch Physik.'];
     const LAST = 'Das letzte Leben. Ein Lichtblick.';
     const keys = {}, touch = new Map(), tiltNow = { g: 0, b: 0, ok: false };   // touch: Finger-ID → Aufsetzpunkt + Werte von da
     let kTap = false, s, mode = 'normal';
@@ -108,9 +112,9 @@ const Magrathea = (() => {
                 ax = Math.sin(s.ang) * MAXT * s.thr; ay -= Math.cos(s.ang) * MAXT * s.thr; s.fuel = Math.max(0, s.fuel - 10 * s.thr * dt);
                 if ((s.hum = (s.hum || 0) - dt) < 0) { s.hum = .09; A.beep(45 + s.thr * 40 + Math.random() * 10, .08, 'sawtooth'); }
                 if (Math.random() < s.thr) s.parts.push({ x: s.x - Math.sin(s.ang) * 6, y: s.y + Math.cos(s.ang) * 6, vx: -Math.sin(s.ang) * 30 + (Math.random() - .5) * 14, vy: Math.cos(s.ang) * 30, l: .25 });
-                if (!s.fuel) { s.msg = 'TANK LEER'; s.banner = 2; s.thr = 0; }
+                if (!s.fuel) { s.msg = pick(EMPTY); s.banner = 3; s.thr = 0; }
             }
-            if (!s.low && s.fuel < s.fuel0 * .2) { s.low = true; s.msg = 'Treibstoff fast leer. Wie mein Lebenswille.'; s.banner = 2.5; A.beep(300, .1); }
+            if (!s.low && s.fuel < s.fuel0 * .2) { s.low = true; s.msg = pick(LOW_FUEL); s.banner = 3; A.beep(300, .1); }
             s.vx += ax * dt; s.vy += ay * dt; s.x += s.vx * dt; s.y += s.vy * dt;
             if (s.x < -5) s.x += A.W + 10; if (s.x > A.W + 5) s.x -= A.W + 10;   // links raus = rechts rein
             if (s.y < 10) { s.y = 10; s.vy = Math.max(0, s.vy); }
@@ -176,7 +180,7 @@ const Magrathea = (() => {
             }
             if (s.state === 'crashed') say(A, s.msg, 110, 'TIPPEN', s.t > 1.2);
             if (s.state === 'over') { A.text('GAME OVER', A.W / 2, 96, 11, C); say(A, s.msg, 120, 'NOCHMAL?', s.t > 1); modes(A); }
-            if (s.banner > 0 && s.state === 'play') wrap(A, s.msg, 96, `rgba(255,178,92,${Math.min(1, s.banner)})`);
+            if (s.banner > 0 && s.state === 'play') wrap(A, s.msg, 96, `rgba(255,178,92,${Math.min(1, s.banner)})`, 0, true);
             if (A.paused && s.state === 'play') A.text('PAUSE', A.W / 2, A.H / 2 - 40, 9, C);
         },
     };
@@ -193,7 +197,7 @@ const Magrathea = (() => {
     function wrap(A, msg, y, col, big, bySentence) {   // Spruch in Zeilen, nie breiter als der Bildschirm (Großbuchstaben = Pixel-Schrift)
         const c = A.ctx(), f = msg === msg.toUpperCase() ? "'Press Start 2P', monospace" : 'italic 300 Sora, sans-serif', size = big || (f[0] === "'" ? 6 : 7);
         c.font = f.replace(/(Sora|'Press)/, size + 'px $1'); const lines = [];
-        (bySentence ? msg.split(/(?<=[.!?])\s+/) : [msg]).forEach(part => {   // jeder Satz beginnt eine neue Zeile
+        (bySentence ? msg.split(/(?<=[.!?])\s+|\n/) : [msg]).forEach(part => {   // jeder Satz beginnt eine neue Zeile
             lines.push(''); part.split(' ').forEach(w => { const t = (lines.at(-1) + ' ' + w).trim(); if (c.measureText(t).width > A.W - 24 && lines.at(-1)) lines.push(w); else lines[lines.length - 1] = t; });
         });
         lines.forEach((l, i) => A.text(l, A.W / 2, y + i * (size + 3), size, col, 'center', f));
