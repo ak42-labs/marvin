@@ -89,7 +89,7 @@ const Magrathea = (() => {
             if (s.state === 'title') { if (tap && !s.pickMode) level(A, 0); s.pickMode = false; return; }
             if (s.state === 'over') { if (tap && s.t > 1 && !s.pickMode) { this.init(A); s.state = 'play'; } s.pickMode = false; return; }
             if (s.state === 'landed') { if (tap && s.t > 1.2) level(A, s.n + 1); return; }
-            if (s.state === 'crashed') { if (tap && s.t > 1.2) { level(A, s.n); if (s.lives === 1) { s.msg = LAST; s.banner = 3; } } return; }
+            if (s.state === 'crashed') { if (tap && s.t > 1.2) { level(A, s.n); if (s.lives === 1) { s.msg = LAST; s.banner = 5; } } return; }
             if (A.paused) return;
             // Steuerung: Tasten (Mac) gehen immer; sonst NORMAL = Finger, PROFI = nur Neigen
             const kd = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0), kg = keys.ArrowUp || keys[' '], f = touch.values().next().value;
@@ -112,9 +112,9 @@ const Magrathea = (() => {
                 ax = Math.sin(s.ang) * MAXT * s.thr; ay -= Math.cos(s.ang) * MAXT * s.thr; s.fuel = Math.max(0, s.fuel - 10 * s.thr * dt);
                 if ((s.hum = (s.hum || 0) - dt) < 0) { s.hum = .09; A.beep(45 + s.thr * 40 + Math.random() * 10, .08, 'sawtooth'); }
                 if (Math.random() < s.thr) s.parts.push({ x: s.x - Math.sin(s.ang) * 6, y: s.y + Math.cos(s.ang) * 6, vx: -Math.sin(s.ang) * 30 + (Math.random() - .5) * 14, vy: Math.cos(s.ang) * 30, l: .25 });
-                if (!s.fuel) { s.msg = pick(EMPTY); s.banner = 3; s.thr = 0; }
+                if (!s.fuel) { s.msg = pick(EMPTY); s.banner = 5; s.thr = 0; }
             }
-            if (!s.low && s.fuel < s.fuel0 * .2) { s.low = true; s.msg = pick(LOW_FUEL); s.banner = 3; A.beep(300, .1); }
+            if (!s.low && s.fuel < s.fuel0 * .2) { s.low = true; s.msg = pick(LOW_FUEL); s.banner = 5; A.beep(300, .1); }
             s.vx += ax * dt; s.vy += ay * dt; s.x += s.vx * dt; s.y += s.vy * dt;
             if (s.x < -5) s.x += A.W + 10; if (s.x > A.W + 5) s.x -= A.W + 10;   // links raus = rechts rein
             if (s.y < 10) { s.y = 10; s.vy = Math.max(0, s.vy); }
