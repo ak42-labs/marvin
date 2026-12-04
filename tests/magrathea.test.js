@@ -112,6 +112,13 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript' };
     await page.evaluate(() => localStorage.removeItem('marvin.magratheaMode'));
     await page.screenshot({ path: process.env.SHOT3 || '/dev/null' }).catch(() => {});
 
+    // Tank unter 20 % blinkt (Anzeige wechselt zwischen hell und blass)
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height * .4); await wait(150);
+    await page.evaluate(() => Object.assign(Magrathea.debug(), { fuel: 15, y: 60, vy: 0 }));
+    const px = () => page.evaluate(() => { const c = document.getElementById('cv'), k = c.width / 180, d = c.getContext('2d').getImageData(Math.round(34 * k), Math.round(28 * k), 1, 1).data; return d[3]; });   // Deckkraft (Canvas ist durchsichtig, Farbe bleibt gleich)
+    const seen = new Set(); for (let i = 0; i < 8; i++) { seen.add((await px()) > 150); await wait(70); }
+    ok(seen.size === 2, 'Tank unter 20 % blinkt');
+
     // ✕ führt zurück zur Spielauswahl
     await page.click('#x'); await page.waitForURL(/games\/index\.html/).catch(() => {});
     ok(page.url().includes('games/index.html?ton=0'), '✕ führt zur Spielauswahl');

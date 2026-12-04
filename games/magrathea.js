@@ -10,17 +10,17 @@ const Magrathea = (() => {
     const PEAK = 160, LOW = 300;   // Gelände: höchster Gipfel / tiefster Punkt (Meldungen bleiben darüber frei)
     const MAXANG = 1.1, MAXT = 50;   // größte Neigung (rad), voller Schub
     const LIMIT = { vy: 15, vx: 8, ang: .22 };   // sanft = langsamer als das, fast aufrecht
-    const CRASH = ['Ein neuer Krater. Stand nicht im Bauplan.', 'Ich sagte: sanft. Niemand hört mir zu.', 'Die Schwerkraft gewinnt. Wie immer.',
+    const CRASH = ['Ein neuer Krater. Stand nicht im Bauplan.', 'Ich sagte: sanft. Niemand hört mir zu.', 'Die Schwerkraft schlug zu. Absolut unerwartet!',
         'Aufgeschlagen. Der Planet hat es kaum bemerkt.', 'Das war kein Landen. Das war Geologie.',
-        'Bruchlandung. Betonung auf Bruch.', 'Der Bauplan sah hier eine Wiese vor.', 'Trümmer. Wieder einmal Trümmer.', 'Auch eine Art anzukommen.',
-        'Hätte man mich gefragt. Hat man aber nicht.', 'Ein Gebirge mehr. Gern geschehen.', 'Die Kapsel ist hin. Ich leider nicht.',
-        'Ein Krater mehr. Gut gemacht!', 'Faszinierend. Für einen Seismographen.', 'Das Gelände gewinnt. Wie meistens.', 'Ich hätte gewarnt. Aber wozu?'];
-    const LANDED = ['Gelandet. Ich bin kaum zu bremsen.', 'Sanft wie ein Formular in Triplikat.', 'Der Planet ist ohnehin noch nicht fertig.',
-        'Aufgesetzt. Applaus wäre unangebracht.', 'Ein Gehirn wie ein Planet. Und ich parke.',
-        'Gelandet. Erwarten Sie keinen Jubel.', 'Sicher unten. Wie langweilig.', 'Der Boden hält. Vorerst.', 'Perfekt. Ich bin trotzdem deprimiert.',
-        'Eine Landung. Wie aufregend für Sie.', 'Zweiundvierzig Punkte für Haltung.', 'Gelandet. Die Party fällt aus.',
+        'Bruchlandung. Betonung auf Bruch.', 'Der Bauplan sah hier eine Brauerei vor.', 'Trümmer. Wieder einmal Trümmer.', 'Auch eine Art anzukommen.',
+        'Hätte man mich gefragt. Hat man aber nicht.', 'Ein Gebirge weniger. Danke dafür!', 'Die Kapsel ist hin. Ich leider nicht.',
+        'Schön die Umwelt verschmutzt. Gut gemacht!', 'Faszinierend. Für einen Seismographen.', 'Das Gelände gewinnt. Wie überraschend.', 'Ich hätte gewarnt. Aber wozu?'];
+    const LANDED = ['Gelandet. Gefeiert wird woanders.', 'Sanft wie ein Formular in Triplikat.', 'Angekommen! Den Planeten interessiert es ohnehin nicht.',
+        'Aufgesetzt. Applaus! Wofür?', 'Ein Gehirn wie ein Planet. Und ich parke.',
+        'Nichts zerstört! Erwarten Sie keinen Jubel.', 'Sicher unten. Wie langweilig.', 'Der Boden hält. Vorerst.', 'Perfekt. Ich bin trotzdem deprimiert.',
+        'Noch eine Landung, die keiner braucht.', 'Zweiundvierzig Punkte für Haltung.', 'Wir sind unten! Tiefpunkt neu definiert.',
         'Unten angekommen! Wen interessiert’s?', 'Eine Landung. Ich bin so aufgeregt. Sicher nicht!'];
-    const LAST = 'Das letzte Leben. Endlich ein Lichtblick.';
+    const LAST = 'Das letzte Leben. Ein Lichtblick.';
     const keys = {}, touch = new Map(), tiltNow = { g: 0, b: 0, ok: false };   // touch: Finger-ID → Aufsetzpunkt + Werte von da
     let kTap = false, s, mode = 'normal';
     try { mode = localStorage.getItem('marvin.magratheaMode') || 'normal'; } catch (e) {}
@@ -153,7 +153,8 @@ const Magrathea = (() => {
             }
             // Anzeigen: Treibstoff, Fallen, Seitwärts (blinkt, wenn zu schnell zum Landen)
             const warn = (bad) => bad && s.t % .4 < .2 ? 'rgba(255,178,92,.25)' : C;
-            A.text('TANK', 8, 30, 5, C, 'left'); A.round(32, 25.5, 50, 5, 2, null, 'rgba(255,178,92,.6)'); A.rect(33, 26.5, 48 * s.fuel / s.fuel0, 3, C);
+            const lowTank = s.state === 'play' && s.fuel < s.fuel0 * .2, tc = lowTank && s.t % .5 < .25 ? 'rgba(255,178,92,.2)' : C;   // unter 20 % blinkt die Tankanzeige
+            A.text('TANK', 8, 30, 5, tc, 'left'); A.round(32, 25.5, 50, 5, 2, null, 'rgba(255,178,92,.6)'); A.rect(33, 26.5, 48 * s.fuel / s.fuel0, 3, tc);
             if (s.state === 'play') {   // Tempo direkt neben der Kapsel, dort wo man hinschaut
                 const right = s.x < A.W - 40, tx = right ? s.x + 9 : s.x - 9, al = right ? 'left' : 'right';
                 A.text('↓' + Math.round(Math.max(0, s.vy)), tx, s.y - 1, 5, warn(s.vy > LIMIT.vy), al);
