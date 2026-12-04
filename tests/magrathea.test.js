@@ -31,20 +31,27 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript' };
     await wait(200);
     ok((await S()).state === 'play', 'Tipp startet das Spiel');
 
-    // Zwei Finger: links halten = Schub, rechts ziehen = kippen (echte Pointer-Ereignisse mit eigener ID)
-    const finger = (type, id, fx) => page.evaluate(([type, id, x, y]) => document.getElementById('cv').dispatchEvent(new PointerEvent(type, { pointerId: id, clientX: x, clientY: y, bubbles: true, pointerType: 'touch' })), [type, id, box.x + box.width * fx, box.y + box.height * .9]);
+    // NORMAL: ein Finger irgendwo – seitlich ziehen = kippen, rauf ziehen = Gas (stufenlos), loslassen = Gas weg, Neigung bleibt
+    const finger = (type, fx, fy) => page.evaluate(([type, x, y]) => document.getElementById('cv').dispatchEvent(new PointerEvent(type, { pointerId: 7, clientX: x, clientY: y, bubbles: true, pointerType: 'touch' })), [type, box.x + box.width * fx, box.y + box.height * fy]);
+    const D = () => page.evaluate(() => { const s = Magrathea.debug(); return { thr: s.thr, ang: s.ang, vy: s.vy, fuel: s.fuel }; });
     await page.evaluate(() => Object.assign(Magrathea.debug(), { y: 60, vy: 0, vx: 0, ang: 0 }));
-    await finger('pointerdown', 11, .2); await wait(600);
-    let s = await S();
-    ok(s.vy < 0 && s.fuel < 100, `links halten = Schub (vy ${s.vy.toFixed(1)}, Tank ${s.fuel.toFixed(0)})`);
-    await finger('pointerdown', 12, .7); await finger('pointermove', 12, .85); await wait(100);
-    let a = await page.evaluate(() => Magrathea.debug().ang);
-    ok(a > .3, `rechts nach rechts ziehen = kippt rechts (Winkel ${a.toFixed(2)})`);
-    await finger('pointerup', 12, .85); await finger('pointerup', 11, .2); await wait(100);
-    ok(!(await page.evaluate(() => Magrathea.debug().thrust)), 'Finger weg = kein Schub');
-    await page.evaluate(() => Object.assign(Magrathea.debug(), { y: 60, vy: 0 }));
-    await page.mouse.click(box.x + box.width * .8, box.y + box.height * .5); await wait(300);
-    s = await S(); ok(s.vy > 0, 'Tipp rechts = kein Schub');
+    await finger('pointerdown', .5, .6); await wait(100);
+    let d = await D(); ok(d.thr === 0 && d.ang === 0, 'Finger aufsetzen allein = nichts');
+    await finger('pointermove', .5, .6 - 35 / 320); await wait(100);
+    d = await D(); ok(d.thr > .4 && d.thr < .6, `halb rauf = halbes Gas (${d.thr.toFixed(2)})`);
+    await finger('pointermove', .5, .6 - 90 / 320); await wait(500);
+    d = await D(); ok(d.thr === 1 && d.vy < 0 && d.fuel < 100, `ganz rauf = volles Gas, Kapsel steigt (vy ${d.vy.toFixed(1)})`);
+    await finger('pointermove', .5 + 30 / 180, .6 - 90 / 320); await wait(100);
+    d = await D(); ok(d.ang > .5 && d.ang < .6, `seitlich ziehen = kippt stufenlos (Winkel ${d.ang.toFixed(2)})`);
+    await finger('pointerup', .66, .32); await wait(100);
+    d = await D(); ok(d.thr === 0 && d.ang > .5, 'loslassen = Gas weg, Neigung bleibt');
+    await finger('pointerdown', .3, .5); await finger('pointermove', .3 - 30 / 180, .5); await wait(100);
+    d = await D(); ok(Math.abs(d.ang) < .05 && d.thr === 0, `neu aufsetzen macht da weiter, wo man war (Winkel ${d.ang.toFixed(2)})`);
+    await finger('pointerup', .13, .5);
+    // Mac: Pfeiltasten
+    await page.keyboard.down('ArrowUp'); await wait(400); d = await D(); await page.keyboard.up('ArrowUp');
+    ok(d.thr > .9, `Pfeil hoch = Gas (${d.thr.toFixed(2)})`);
+    await page.evaluate(() => Object.assign(Magrathea.debug(), { ang: 0 }));
 
     // Sanfte Landung: direkt über der Mitte einer Landefläche, langsam fallen
     const place = vy => page.evaluate(vy => { const s = Magrathea.debug(), p = s.pads[1]; Object.assign(s, { x: (p.x1 + p.x2) / 2, y: p.y - 7, vy, vx: 0, ang: 0 }); }, vy);
@@ -74,6 +81,23 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript' };
     ok(s.state === 'play' && [s.x, s.y, s.ang].every(Number.isFinite) && s.y > 30, `neues Spiel läuft sauber (x ${s.x.toFixed(0)}, y ${s.y.toFixed(0)})`);
     await finger('pointerup', 13, .9); await finger('pointerup', 14, .2);
     await page.screenshot({ path: process.env.SHOT2 || '/dev/null' }).catch(() => {});
+
+    // PROFI: nur Neigen, Nullstellung beim Start; Finger tun nichts
+    const tilt = (g, b) => page.evaluate(([g, b]) => dispatchEvent(Object.assign(new Event('deviceorientation'), { gamma: g, beta: b })), [g, b]);
+    await page.goto(ORIGIN + 'games/magrathea.html?ton=0'); await wait(400);
+    await page.mouse.click(box.x + box.width * .75, box.y + box.height * 290 / 320); await wait(150);
+    ok((await page.evaluate(() => Magrathea.debug().state)) === 'title', 'Modus-Wahl unten startet das Spiel nicht');
+    await tilt(8, 55); await page.mouse.click(box.x + box.width / 2, box.y + box.height * .4); await wait(150);
+    await page.evaluate(() => Object.assign(Magrathea.debug(), { y: 60, vy: 0, vx: 0 }));
+    d = await D(); ok(d.ang === 0 && d.thr === 0, 'schief gehaltenes Handy beim Start = gerade (Nullstellung)');
+    await tilt(8 + 3 + 17.5, 55); await wait(100); d = await D();
+    ok(Math.abs(d.ang - .55) < .02, `seitlich neigen = kippen, 17,5° = halbe Neigung (${d.ang.toFixed(2)})`);
+    await tilt(8, 55 - 3 - 25); await wait(300); d = await D();
+    ok(d.thr === 1 && Math.abs(d.ang) < .01, `nach vorne neigen = Gas (${d.thr.toFixed(2)})`);
+    await tilt(8, 55); await finger('pointerdown', .5, .6); await finger('pointermove', .8, .2); await wait(100); d = await D(); await finger('pointerup', .8, .2);
+    ok(d.thr === 0 && Math.abs(d.ang) < .01, 'Profi: Finger steuert nicht');
+    await page.evaluate(() => localStorage.removeItem('marvin.magratheaMode'));
+    await page.screenshot({ path: process.env.SHOT3 || '/dev/null' }).catch(() => {});
 
     // ✕ führt zurück zur Spielauswahl
     await page.click('#x'); await page.waitForURL(/games\/index\.html/).catch(() => {});

@@ -1,18 +1,22 @@
 // Magrathea – Spiel 3 (Lande-Genre, eigenes Design). Pixel, einfarbig Bernstein. Der Planet ist noch im Bau:
-// Marvins Kapsel muss auf einer Baustelle aufsetzen. Handy: linke Hälfte halten = Schub, rechte Hälfte ziehen (oder Handy neigen) = kippen.
-// Mac: Pfeil hoch / Leertaste = Schub, Pfeil links/rechts = kippen.
+// Marvins Kapsel muss auf einer Baustelle aufsetzen. Gas und Neigung stufenlos, immer nur EINE Steuerung aktiv:
+// NORMAL = ein Finger irgendwo: seitlich ziehen = kippen, nach oben ziehen = Gas. PROFI = nur Neigen (seitlich = kippen,
+// nach vorne = Gas), Nullstellung = Haltung beim Start jeder Runde. Mac: Pfeil hoch / Leertaste = Gas, Pfeil links/rechts = kippen.
 const Magrathea = (() => {
     const C = '#FFB25C';
     const SHIP = ['...XXX...', '..X...X..', '.X.X.X.X.', '.X.....X.', 'XXXXXXXXX', '.X.XXX.X.', '.X.....X.', 'X.......X', 'X.......X'];   // Kapsel mit Marvins Augen
     const PADS = [{ name: 'WÜSTE', m: 2 }, { name: 'KÜSTE', m: 3 }, { name: 'FJORD', m: 5 }];   // je schmaler, desto mehr Punkte
-    const BAR = 1.5, ZONE = 266;   // Dicke Landebalken; ab ZONE = Daumenbereich (wie Vogon Wave)
+    const BAR = 1.5, ZONE = 266;   // Dicke Landebalken; ab ZONE = Einstellungen (Modus)
+    const MAXANG = 1.1, MAXT = 50;   // größte Neigung (rad), voller Schub
     const LIMIT = { vy: 15, vx: 8, ang: .22 };   // sanft = langsamer als das, fast aufrecht
     const CRASH = ['Ein neuer Krater. Stand nicht im Bauplan.', 'Ich sagte: sanft. Niemand hört mir zu.', 'Die Schwerkraft gewinnt. Wie immer.',
         'Aufgeschlagen. Der Planet hat es kaum bemerkt.', 'Das war kein Landen. Das war Geologie.'];
     const LANDED = ['Gelandet. Ich bin überwältigt. Nicht.', 'Sanft wie ein Formular in Triplikat.', 'Der Planet ist ohnehin noch nicht fertig.',
         'Aufgesetzt. Applaus wäre unangebracht.', 'Ein Gehirn wie ein Planet. Und ich parke.'];
     const LAST = 'Das letzte Leben. Endlich ein Lichtblick.';
-    const keys = {}, touch = new Map(); let kTap = false, s;   // touch: Finger-ID → { gas } oder { x0, a0 } (Kippen)
+    const keys = {}, touch = new Map(), tiltNow = { g: 0, b: 0, ok: false };   // touch: Finger-ID → Aufsetzpunkt + Werte von da
+    let kTap = false, s, mode = 'normal';
+    try { mode = localStorage.getItem('marvin.magratheaMode') || 'normal'; } catch (e) {}
 
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
     const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -35,8 +39,11 @@ const Magrathea = (() => {
     function level(A, n) {
         s.n = n; terrain(A, n);
         s.g = 16 + Math.min(n, 6) * 1.5; s.fuel = s.fuel0 = Math.max(45, 100 - n * 9);
-        s.x = 20 + Math.random() * (A.W - 40); s.y = 44; s.vx = (Math.random() - .5) * 30; s.vy = 0; s.ang = 0;
-        s.state = 'play'; s.banner = 2; s.msg = 'BAUSTELLE ' + (n + 1); s.hold = 0; s.thrust = false; s.low = false;
+        s.x = 20 + Math.random() * (A.W - 40); s.y = 54; s.vx = (Math.random() - .5) * 30; s.vy = 0; s.ang = 0;
+        s.state = 'play'; s.banner = 2; s.msg = 'BAUSTELLE ' + (n + 1); s.hold = 0; s.thr = 0; s.low = false;
+        s.zero = { ...tiltNow };   // Profi: so wie das Handy jetzt gehalten wird = gerade, kein Gas
+        if (mode === 'profi' && !tiltNow.ok) s.msg = 'KEIN NEIGUNGSSENSOR';
+        touch.forEach(f => { f.a0 = 0; f.t0 = 0; f.x0 = f.x; f.y0 = f.y; });
     }
     function hull(a) {   // Kontaktpunkte (lokal → Welt): Beine, Seiten, Kuppel
         return [[-4, 4.5], [4, 4.5], [-4.5, 0], [4.5, 0], [0, -4.5]].map(([px, py]) => ({ x: s.x + px * Math.cos(a) - py * Math.sin(a), y: s.y + px * Math.sin(a) + py * Math.cos(a) }));
@@ -50,10 +57,14 @@ const Magrathea = (() => {
                 window.__magKeys = 1;
                 addEventListener('keydown', e => { if (['ArrowUp', 'ArrowLeft', 'ArrowRight', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); if (!keys[e.key]) kTap = true; keys[e.key] = true; } });
                 addEventListener('keyup', e => { keys[e.key] = false; });
-                const cv = A.ctx().canvas, toX = e => { const r = cv.getBoundingClientRect(); return (e.clientX - r.left) / r.width * A.W; };
-                cv.addEventListener('pointerdown', e => { const x = toX(e); touch.set(e.pointerId, x < A.W / 2 ? { gas: true } : { x0: x, a0: s.ang, x }); });
-                cv.addEventListener('pointermove', e => { const f = touch.get(e.pointerId); if (f && !f.gas) f.x = toX(e); });
+                const cv = A.ctx().canvas, pos = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * A.W, y: (e.clientY - r.top) / r.height * A.H }; };
+                cv.addEventListener('pointerdown', e => {   // Aufsetzpunkt = aktuelle Neigung und aktuelles Gas, von dort aus stufenlos weiter
+                    const p = pos(e); touch.clear(); touch.set(e.pointerId, { ...p, x0: p.x, y0: p.y, a0: s.ang, t0: s.thr });
+                    if (s.state === 'title' && p.y > ZONE) { mode = p.x < A.W / 2 ? 'normal' : 'profi'; s.pickMode = true; try { localStorage.setItem('marvin.magratheaMode', mode); } catch (e) {} }
+                });
+                cv.addEventListener('pointermove', e => { const f = touch.get(e.pointerId); if (f) Object.assign(f, pos(e)); });
                 const up = e => touch.delete(e.pointerId); cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+                addEventListener('deviceorientation', e => { if (e.gamma == null) return; tiltNow.g = e.gamma; tiltNow.b = e.beta; tiltNow.ok = true; });
             }
             s = { lives: 3, score: 0, parts: [], t: 0, hi: +(localStorage.getItem('marvin.magratheaHi') || 0) };
             level(A, 0); s.state = 'title';
@@ -62,24 +73,32 @@ const Magrathea = (() => {
             const tap = A.input.tap || kTap; kTap = false;
             s.t += dt; s.banner = Math.max(0, s.banner - dt);
             s.parts.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 30 * dt; p.l -= dt; }); s.parts = s.parts.filter(p => p.l > 0);
-            if (s.state === 'title') { if (tap) { s.state = 'play'; s.t = 0; } return; }
+            if (s.state === 'title') { if (tap && !s.pickMode) level(A, 0); s.pickMode = false; return; }
             if (s.state === 'over') { if (tap && s.t > 1) { this.init(A); s.state = 'play'; } return; }
             if (s.state === 'landed') { if (tap && s.t > 1.2) level(A, s.n + 1); return; }
             if (s.state === 'crashed') { if (tap && s.t > 1.2) { level(A, s.n); if (s.lives === 1) { s.msg = LAST; s.banner = 3; } } return; }
             if (A.paused) return;
-            // Kippen: rechter Finger ziehen (vom Aufsetzpunkt aus), sonst Handy neigen; Pfeiltasten am Mac
-            const fs = [...touch.values()], steer = fs.find(f => !f.gas), gx = Math.abs(A.input.gx || 0) > .15 ? A.input.gx : 0;
-            const kd = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0);
-            if (kd) s.ang = clamp(s.ang + kd * 2.4 * dt, -1.3, 1.3);
-            else if (steer) s.ang = clamp(steer.a0 + (steer.x - steer.x0) / 35 * 1.3, -1.3, 1.3);
-            else if (gx) s.ang += (gx * 1.3 - s.ang) * Math.min(1, dt * 8);
-            s.thrust = (fs.some(f => f.gas) || keys.ArrowUp || keys[' ']) && s.fuel > 0;
+            // Steuerung: Tasten (Mac) gehen immer; sonst NORMAL = Finger, PROFI = nur Neigen
+            const kd = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0), kg = keys.ArrowUp || keys[' '], f = touch.values().next().value;
+            if (kd || kg) {
+                if (kd) s.ang = clamp(s.ang + kd * 2.4 * dt, -MAXANG, MAXANG);
+                s.thr = clamp(s.thr + (kg ? 4 : -4) * dt, 0, 1);   // Taste: Gas fährt weich hoch/runter
+            } else if (mode === 'profi') {
+                const dz = (v, d) => Math.sign(v) * Math.max(0, Math.abs(v) - d);   // kleine Totzone gegen Zittern
+                s.ang = clamp(dz(tiltNow.g - s.zero.g, 3) / 35, -1, 1) * MAXANG;   // 35° Handy = volle Neigung
+                s.thr = clamp(dz(s.zero.b - tiltNow.b, 3) / 25, 0, 1);             // 25° nach vorne = volles Gas
+            } else if (f) {
+                s.ang = clamp(f.a0 + (f.x - f.x0) / 60 * MAXANG, -MAXANG, MAXANG);   // 60 px seitlich = volle Neigung
+                s.thr = clamp(f.t0 + (f.y0 - f.y) / 70, 0, 1);                       // 70 px nach oben = volles Gas
+            } else s.thr = 0;   // Finger weg = Gas weg, Neigung bleibt
+            if (!s.fuel) s.thr = 0;
+            s.thrust = s.thr > .02;
             let ax = 0, ay = s.g;
             if (s.thrust) {
-                ax = Math.sin(s.ang) * 44; ay -= Math.cos(s.ang) * 44; s.fuel = Math.max(0, s.fuel - 9 * dt);
-                if ((s.hum = (s.hum || 0) - dt) < 0) { s.hum = .09; A.beep(55 + Math.random() * 20, .08, 'sawtooth'); }
-                if (Math.random() < .5) s.parts.push({ x: s.x - Math.sin(s.ang) * 6, y: s.y + Math.cos(s.ang) * 6, vx: -Math.sin(s.ang) * 30 + (Math.random() - .5) * 14, vy: Math.cos(s.ang) * 30, l: .25 });
-                if (!s.fuel) { s.msg = 'TANK LEER'; s.banner = 2; }
+                ax = Math.sin(s.ang) * MAXT * s.thr; ay -= Math.cos(s.ang) * MAXT * s.thr; s.fuel = Math.max(0, s.fuel - 10 * s.thr * dt);
+                if ((s.hum = (s.hum || 0) - dt) < 0) { s.hum = .09; A.beep(45 + s.thr * 40 + Math.random() * 10, .08, 'sawtooth'); }
+                if (Math.random() < s.thr) s.parts.push({ x: s.x - Math.sin(s.ang) * 6, y: s.y + Math.cos(s.ang) * 6, vx: -Math.sin(s.ang) * 30 + (Math.random() - .5) * 14, vy: Math.cos(s.ang) * 30, l: .25 });
+                if (!s.fuel) { s.msg = 'TANK LEER'; s.banner = 2; s.thr = 0; }
             }
             if (!s.low && s.fuel < s.fuel0 * .2) { s.low = true; s.msg = 'Treibstoff fast leer. Wie mein Lebenswille.'; s.banner = 2.5; A.beep(300, .1); }
             s.vx += ax * dt; s.vy += ay * dt; s.x += s.vx * dt; s.y += s.vy * dt;
@@ -114,18 +133,17 @@ const Magrathea = (() => {
             c.beginPath(); s.ground.forEach((p, i) => i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)); c.stroke();
             s.pads.forEach(p => A.rect(p.x1, p.y - BAR, p.x2 - p.x1, BAR, C));
             c.shadowBlur = 0;
-            A.rect(0, ZONE, A.W, .4, 'rgba(255,178,92,.35)');   // Daumenbereich: links Schub, rechts kippen
-            A.rect(A.W / 2, ZONE + 10, .4, A.H - ZONE - 20, 'rgba(255,178,92,.15)');
-            A.text('SCHUB', A.W / 4, ZONE + 30, 5, 'rgba(255,178,92,.35)'); A.text('◄ KIPPEN ►', A.W * .75, ZONE + 30, 5, 'rgba(255,178,92,.35)');
+
             s.pads.forEach(p => { const cx = (p.x1 + p.x2) / 2; A.text(p.name, cx, p.y + 9, 4, C); A.text('×' + p.m, cx, p.y + 16, 4, A.DIM); });
             if (s.state === 'title') {
                 if (s.t % 1 < .6) A.text('TIPPEN', A.W / 2, 128, 7, C);
-                A.text('Links halten = Schub · rechts ziehen = kippen', A.W / 2, ZONE + 46, 6, A.DIM, 'center', '300 Sora, sans-serif');
+                [['normal', 'NORMAL', A.W / 4], ['profi', 'PROFI', A.W * .75]].forEach(([m, l, x]) => A.text(l, x, ZONE + 22, 7, mode === m ? C : 'rgba(255,178,92,.3)'));
+                A.text(mode === 'profi' ? 'Neigen = kippen · nach vorne = Gas' : 'Finger ziehen: seitlich = kippen · rauf = Gas', A.W / 2, ZONE + 40, 6, A.DIM, 'center', '300 Sora, sans-serif');
                 return;
             }
             // Anzeigen: Treibstoff, Fallen, Seitwärts (blinkt, wenn zu schnell zum Landen)
             const warn = (bad) => bad && s.t % .4 < .2 ? 'rgba(255,178,92,.25)' : C;
-            A.text('TANK', 8, 30, 5, C, 'left'); A.round(32, 25.5, 50, 5, 2, null, 'rgba(255,178,92,.6)'); A.rect(33, 26.5, 48 * s.fuel / s.fuel0, 3, C);
+            A.text('TANK', 8, 30, 5, C, 'left'); A.text('GAS', 8, 40, 5, C, 'left'); A.round(32, 35.5, 50, 5, 2, null, 'rgba(255,178,92,.6)'); A.rect(33, 36.5, 48 * s.thr, 3, C); A.round(32, 25.5, 50, 5, 2, null, 'rgba(255,178,92,.6)'); A.rect(33, 26.5, 48 * s.fuel / s.fuel0, 3, C);
             if (s.state === 'play') {   // Tempo direkt neben der Kapsel, dort wo man hinschaut
                 const right = s.x < A.W - 40, tx = right ? s.x + 9 : s.x - 9, al = right ? 'left' : 'right';
                 A.text('↓' + Math.round(Math.max(0, s.vy)), tx, s.y - 1, 5, warn(s.vy > LIMIT.vy), al);
@@ -136,7 +154,7 @@ const Magrathea = (() => {
             if (s.state === 'play' || s.state === 'landed') {
                 c.save(); c.translate(s.x, s.y); c.rotate(s.ang); c.fillStyle = C;
                 SHIP.forEach((r, j) => { for (let i = 0; i < r.length; i++) if (r[i] === 'X') c.fillRect(i - 4.5, j - 4.5, 1, 1); });
-                if (s.thrust) for (let i = 0; i < 3; i++) c.fillRect(-1 + Math.floor(Math.random() * 3), 5 + Math.random() * 5, 1, 1);
+                if (s.thrust) for (let i = 0; i < 1 + s.thr * 4; i++) c.fillRect(-1 + Math.floor(Math.random() * 3), 5 + Math.random() * (1 + s.thr * 8), 1, 1);   // Flamme so lang wie das Gas
                 c.restore();
             }
             c.shadowBlur = 0;
