@@ -6,14 +6,12 @@
 const Magrathea = (() => {
     const C = '#FFB25C';
     const SHIP = ['...XXX...', '..X...X..', '.X.X.X.X.', '.X.....X.', 'XXXXXXXXX', '.X.XXX.X.', '.X.....X.', 'X.......X', 'X.......X'];   // Kapsel mit Marvins Augen
-    const PADS = [   // je schmaler, desto mehr Punkte; Name wird pro Baustelle aus der Liste gezogen. ×10 = Luxus, ab Baustelle 3
-        { m: 2, names: ['WÜSTE', 'STEPPE', 'PARKPLATZ'] }, { m: 3, names: ['KÜSTE', 'STRAND', 'BRAUEREI', 'HOCHEBENE'] },
-        { m: 5, names: ['FJORD', 'GLETSCHER', 'VULKAN', 'ALM'] }, { m: 10, names: ['KITZBÜHEL', 'GOLFPLATZ', 'YACHTHAFEN', 'PENTHOUSE'] }];
+    const PADS = [{ m: 2, name: 'WÜSTE' }, { m: 3, name: 'KÜSTE' }, { m: 5, name: 'FJORD' }, { m: 10, name: 'LUXUS' }];   // je schmaler, desto mehr Punkte; ×10 ab Baustelle 3. Themenwelten (Namens-Sets je Baustelle) folgen
     const DEG = Math.PI / 180, DIFF = {   // Tank; sanft (volle Punkte) bzw. hart (halbe Punkte) bis: Fallen, Seitwärts, Schräglage
         leicht: { tank: 999, soft: { vy: 18, vx: 10, ang: 15 * DEG }, hard: { vy: 28, vx: 15, ang: 22 * DEG } },
         normal: { tank: 850, soft: { vy: 15, vx: 8, ang: 12 * DEG }, hard: { vy: 22, vx: 12, ang: 18 * DEG } },
         schwer: { tank: 700, soft: { vy: 12, vx: 6, ang: 10 * DEG }, hard: { vy: 18, vx: 10, ang: 15 * DEG } } };
-    const BAR = 1.5, ZONE = 256, ZDIFF = 290;   // Dicke Landebalken; ab ZONE = Steuerung wählen, ab ZDIFF = Schwierigkeit (nur Titel/Game Over)
+    const BAR = 1.5, ZONE = 192, ZDIFF = 230;   // Dicke Landebalken; Titel/Game Over: ab ZONE = Steuerung wählen, ab ZDIFF = Schwierigkeit
     const PEAK = 160, LOW = 300;   // Gelände: höchster Gipfel / tiefster Punkt (Meldungen bleiben darüber frei)
     const MAXANG = 1.1, MAXT = 50;   // größte Neigung (rad), voller Schub
     const CRASH = ['Ein neuer Krater. Stand nicht im Bauplan.', 'Ich sagte: sanft. Niemand hört mir zu.', 'Die Schwerkraft schlug zu. Absolut unerwartet!',
@@ -21,16 +19,16 @@ const Magrathea = (() => {
         'Bruchlandung. Betonung auf Bruch.', 'Der Bauplan sah hier eine Brauerei vor.', 'Trümmer. Wieder einmal Trümmer.', 'Auch eine Art anzukommen.',
         'Hätte man mich gefragt. Hat man aber nicht.', 'Ein Gebirge weniger. Danke dafür!', 'Die Kapsel ist hin. Ich leider nicht.',
         'Wieder die Umwelt verschmutzt. Ganz toll!', 'Faszinierend. Für einen Seismographen.', 'Das Gelände gewinnt. Wie überraschend.', 'Ich hätte gewarnt. Aber wozu?'];
-    const LANDED = ['Gelandet. Gefeiert wird woanders.', 'Sanft wie ein Formular in Triplikat.', 'Angekommen! Den Planeten interessiert es\n… ohnehin nicht.',
-        'Aufgesetzt. Applaus! Wofür?', 'Ein Gehirn wie ein Planet. Und ich parke.',
+    const LANDED = ['Gefeiert wird woanders.', 'Sanft wie ein Formular in Triplikat.', 'Den Planeten interessiert es\n… ohnehin nicht.',
+        'Applaus! Wofür?', 'Ein Gehirn wie ein Planet. Und ich parke.',
         'Nichts zerstört! Erwarte keinen Jubel.', 'Sicher unten. Wie langweilig.', 'Der Boden hält. Vorerst.', 'Perfekt. Ich bin trotzdem deprimiert.',
-        'Eine Landung. Das Universum steht still.\nDoch nicht!', 'Zweiundvierzig Punkte für Haltung.', 'Wir sind unten! Tiefpunkt neu definiert.',
-        'Unten angekommen! Wen interessiert’s?', 'Eine Landung. Ich bin so aufgeregt. Sicher nicht!'];
+        'Das Universum steht still.\nDoch nicht!', 'Zweiundvierzig Punkte für Haltung.', 'Wir sind unten! Tiefpunkt neu definiert.',
+        'Wen interessiert’s?', 'Ich bin so aufgeregt. Sicher nicht!'];
     const LOW_FUEL = ['Treibstoff fast leer. Wie mein Lebenswille.', 'Ich liebe dieses Echo im Tank.', 'Reserve. Ich würde sparen. Du offenbar nicht.',
         'Treibstoff knapp. Keine Panik. Oder doch?', 'Fast leer. Keine Tankstelle in Sicht.'];
     const EMPTY = ['Tank leer. Endlich CO2-neutral.', 'Treibstoff ade. Die Schwerkraft freut sich.', 'Leer. Wie das Universum. Nur kleiner.',
         'Kein Treibstoff. CO2-Steuer zahlst du trotzdem.', 'Leer. Ab jetzt nur noch Physik.'];
-    const HARD = ['Gelandet. Die Kapsel sieht das anders.', 'Hart, aber heil. Wie mein Gemüt.', 'Unten. Mein Rückgrat auch.'];
+    const HARD = ['Die Kapsel ist nicht amüsiert.', 'Hart, aber heil. Wie mein Gemüt.', 'Unten. Mein Rückgrat auch.'];
     const LAST = 'Das letzte Leben. Ein Lichtblick.';
     const keys = {}, touch = new Map(), tiltNow = { g: 0, b: 0, ok: false };   // touch: Finger-ID → Aufsetzpunkt + Werte von da
     let kTap = false, s, mode = 'normal', diff = 'normal';
@@ -43,7 +41,7 @@ const Magrathea = (() => {
         const ws = [Math.max(24, 36 - n * 2), Math.max(18, 27 - n * 2), Math.max(14, 19 - n), 12];   // schmaler je Baustelle; ×5 nie unter 1,5× Kapsel, ×10 knapp breiter als die Beine
         const rough = 100 + Math.min(n, 7) * 9;   // Gelände schroffer je Baustelle (größere Sprünge, steilere Flanken), ab Baustelle 8 gleich
         const k = n >= 2 ? 4 : 3, seg = A.W / k, reg = [...Array(k).keys()].sort(() => Math.random() - .5);
-        s.pads = PADS.slice(0, k).map((p, i) => { const w = ws[i], x1 = Math.round(reg[i] * seg + 4 + Math.random() * (seg - 8 - w)); return { m: p.m, name: p.names[Math.floor(Math.random() * p.names.length)], x1, x2: x1 + w, y: Math.round(220 + Math.random() * 68) }; }).sort((a, b) => a.x1 - b.x1);
+        s.pads = PADS.slice(0, k).map((p, i) => { const w = ws[i], x1 = Math.round(reg[i] * seg + 4 + Math.random() * (seg - 8 - w)); return { m: p.m, name: p.name, x1, x2: x1 + w, y: Math.round(220 + Math.random() * 68) }; }).sort((a, b) => a.x1 - b.x1);
         const pts = []; let x = 0, y = 235 + Math.random() * 40;
         const jag = to => { while (x < to) { pts.push({ x, y }); x += 5 + Math.random() * 7; y = clamp(y + (Math.random() - .5) * rough, PEAK, LOW); } };
         s.pads.forEach(p => { jag(p.x1 - 3); pts.push({ x: p.x1, y: p.y }, { x: p.x2, y: p.y }); x = p.x2 + 4 + Math.random() * 4; y = p.y + (Math.random() - .5) * 30; });
@@ -81,7 +79,7 @@ const Magrathea = (() => {
                 addEventListener('pointerdown', e => {   // ganze Seite ist Steuerfläche (auch unter dem Bild), nur die Knöpfe nicht. Aufsetzpunkt = aktuelle Neigung/Gas
                     if (e.target.closest?.('button')) return; kTap = true;
                     const p = pos(e); touch.clear(); touch.set(e.pointerId, { ...p, x0: p.x, y0: p.y, a0: s.ang, t0: s.thr });
-                    if ((s.state === 'title' || s.state === 'over') && p.y > ZONE && p.y <= A.H) {   // unten wählen statt starten
+                    if ((s.state === 'title' || s.state === 'over') && p.y > ZONE && p.y <= ZDIFF + 30) {   // unten wählen statt starten
                         s.pickMode = true;
                         if (p.y < ZDIFF) mode = p.x < A.W / 2 ? 'normal' : 'profi'; else { diff = ['leicht', 'normal', 'schwer'][Math.min(2, Math.floor(p.x / (A.W / 3)))]; s.hi = hiGet(); if (s.state === 'title') s.fuel = s.fuel0 = DIFF[diff].tank; }
                         try { localStorage.setItem('marvin.magratheaMode', mode); localStorage.setItem('marvin.magratheaDiff', diff); } catch (e) {}
@@ -155,7 +153,8 @@ const Magrathea = (() => {
                 A.text('MAGRA', A.W / 2, 70, 14, C); A.text('THEA', A.W / 2, 92, 14, C);
                 A.text('Planetenbau. Bitte sanft aufsetzen.', A.W / 2, 108, 6, A.DIM, 'center', 'italic 300 Sora, sans-serif');
             }
-            // Gelände: Rauchglas-Füllung bis zum Daumenbereich, hauchdünne Kante, Landebalken liegen auf der Linie
+            // Gelände: Rauchglas-Füllung, hauchdünne Kante, Landebalken liegen auf der Linie. Titel/Game Over: nur angedeutet
+            const menu = s.state === 'title' || s.state === 'over'; c.globalAlpha = menu ? .15 : 1;
             c.beginPath(); c.moveTo(0, A.H); s.ground.forEach(p => c.lineTo(p.x, p.y)); c.lineTo(A.W, A.H); c.closePath();
             const fill = c.createLinearGradient(0, PEAK, 0, A.H); fill.addColorStop(0, 'rgba(255,178,92,.09)'); fill.addColorStop(1, 'rgba(255,178,92,0)');
             c.fillStyle = fill; c.fill();   // läuft nach unten aus
@@ -164,21 +163,24 @@ const Magrathea = (() => {
             s.pads.forEach(p => A.rect(p.x1, p.y - BAR, p.x2 - p.x1, BAR, C));
             c.shadowBlur = 0;
 
-            s.pads.forEach(p => { const cx = (p.x1 + p.x2) / 2; A.text(p.name, cx, p.y + 9, 4, C); A.text('×' + p.m, cx, p.y + 16, 4, A.DIM); });
+            c.globalAlpha = 1;
+            if (!menu) s.pads.forEach(p => { const cx = (p.x1 + p.x2) / 2; A.text(p.name, cx, p.y + 9, 4, C); A.text('×' + p.m, cx, p.y + 16, 4, A.DIM); });
             if (s.state === 'title') {
                 if (s.t % 1 < .6) A.text('TIPPEN', A.W / 2, 128, 7, C);
                 modes(A);
                 return;
             }
             // Anzeigen: Treibstoff, Fallen, Seitwärts (blinkt, wenn zu schnell zum Landen)
-            const warn = (bad) => bad && s.t % .4 < .2 ? 'rgba(255,178,92,.25)' : C;
+            const zone = (v, k) => v <= DIFF[diff].soft[k] ? C : v <= DIFF[diff].hard[k] ? '#FF8A6A' : '#FF3B30';   // sanft Amber · hart Orange-Rot (Marvins Herzchen) · Absturz Rot
             const lowTank = s.state === 'play' && s.fuel < s.fuel0 * .2, tc = lowTank && s.t % .5 < .25 ? 'rgba(255,178,92,.2)' : C;   // unter 20 % blinkt die Tankanzeige
-            A.text('TANK', 8, 30, 5, tc, 'left'); A.round(32, 25.5, 50, 5, 2, null, 'rgba(255,178,92,.6)'); A.rect(33, 26.5, 48 * s.fuel / s.fuel0, 3, tc);
-            A.text(String(Math.ceil(s.fuel)).padStart(4, '0'), 87, 30, 5, tc, 'left');   // zählt beim Gasgeben herunter
+            if (s.state !== 'over') {   // bei Game Over kein Tank
+                A.text('TANK', 8, 30, 5, tc, 'left'); A.round(32, 25.5, 50, 5, 2, null, 'rgba(255,178,92,.6)'); A.rect(33, 26.5, 48 * s.fuel / s.fuel0, 3, tc);
+                A.text(String(Math.ceil(s.fuel)).padStart(4, '0'), 87, 30, 5, tc, 'left');   // zählt beim Gasgeben herunter
+            }
             if (s.state === 'play') {   // Tempo direkt neben der Kapsel, dort wo man hinschaut
                 const right = s.x < A.W - 40, tx = right ? s.x + 9 : s.x - 9, al = right ? 'left' : 'right';
-                A.text('↓' + Math.round(Math.max(0, s.vy)), tx, s.y - 1, 5, warn(s.vy > DIFF[diff].soft.vy), al);
-                A.text('↔' + Math.round(Math.abs(s.vx)), tx, s.y + 6, 5, warn(Math.abs(s.vx) > DIFF[diff].soft.vx), al);
+                A.text('↓' + Math.round(Math.max(0, s.vy)), tx, s.y - 1, 5, zone(Math.max(0, s.vy), 'vy'), al);
+                A.text('↔' + Math.round(Math.abs(s.vx)), tx, s.y + 6, 5, zone(Math.abs(s.vx), 'vx'), al);
             }
             c.shadowColor = A.GLOW; c.shadowBlur = 3;
             s.parts.forEach(p => A.rect(Math.round(p.x), Math.round(p.y), 1, 1, C));
@@ -200,13 +202,11 @@ const Magrathea = (() => {
             if (A.paused && s.state === 'play') A.text('PAUSE', A.W / 2, A.H / 2 - 40, 9, C);
         },
     };
-    function modes(A) {   // Modus-Wahl unten (Titelbild und Game Over)
-        const c = A.ctx(), g = c.createLinearGradient(0, ZONE - 22, 0, ZONE + 2); g.addColorStop(0, 'rgba(7,5,4,0)'); g.addColorStop(1, 'rgba(7,5,4,.97)');
-        c.fillStyle = g; c.fillRect(0, ZONE - 22, A.W, A.H - ZONE + 22);   // Gelände dahinter abdunkeln, damit die Schrift lesbar bleibt
-        const dim = 'rgba(255,178,92,.3)';   // Steuerung mit Erklärung direkt darunter, Schwierigkeit getrennt darunter
-        [['normal', 'ARCADE', A.W / 4], ['profi', 'PROFI', A.W * .75]].forEach(([m, l, x]) => A.text(l, x, ZONE + 14, 7, mode === m ? C : dim));   // intern weiter normal/profi (gespeicherte Wahl bleibt)
-        A.text((mode === 'profi' ? 'Handy neigen' : 'Finger ziehen') + ':  ◄ ► lenken · ▲ Gas', A.W / 2, ZONE + 26, 6, A.DIM, 'center', '300 Sora, sans-serif');
-        [['leicht', 'LEICHT'], ['normal', 'NORMAL'], ['schwer', 'SCHWER']].forEach(([d, l], i) => A.text(l, A.W / 6 + i * A.W / 3, ZDIFF + 16, 6, diff === d ? C : dim));
+    function modes(A) {   // Einstellungen (Titel und Game Over, immer an derselben Stelle): aktive Wahl = Amber-Feld, sonst Rahmen
+        const pill = (l, cx, y, w, on) => { A.round(cx - w / 2, y, w, 15, 7, on ? C : null, on ? null : 'rgba(255,178,92,.45)'); A.text(l, cx, y + 10.5, 6, on ? '#140D06' : 'rgba(255,178,92,.6)'); };
+        [['normal', 'ARCADE'], ['profi', 'PROFI']].forEach(([m, l], i) => pill(l, A.W / 4 + i * A.W / 2, ZONE + 4, 70, mode === m));   // intern weiter normal/profi (gespeicherte Wahl bleibt)
+        A.text((mode === 'profi' ? 'Handy neigen' : 'Finger ziehen') + ':  ◄ ► lenken · ▲ Gas', A.W / 2, ZONE + 31, 6, A.DIM, 'center', '300 Sora, sans-serif');
+        [['leicht', 'LEICHT'], ['normal', 'NORMAL'], ['schwer', 'SCHWER']].forEach(([d, l], i) => pill(l, A.W / 6 + i * A.W / 3, ZDIFF + 4, 52, diff === d));
     }
     function say(A, msg, y, prompt, show) {   // Marvins Spruch: jeder Satz eine Zeile, groß; darunter die Aufforderung (blinkt)
         const n = wrap(A, msg, y, C, 8, true);
