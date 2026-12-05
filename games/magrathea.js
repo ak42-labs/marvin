@@ -197,8 +197,16 @@ const Magrathea = (() => {
     function wrap(A, msg, y, col, big, bySentence) {   // Spruch in Zeilen, nie breiter als der Bildschirm (Großbuchstaben = Pixel-Schrift)
         const c = A.ctx(), f = msg === msg.toUpperCase() ? "'Press Start 2P', monospace" : 'italic 300 Sora, sans-serif', size = big || (f[0] === "'" ? 6 : 7);
         c.font = f.replace(/(Sora|'Press)/, size + 'px $1'); const lines = [];
-        (bySentence ? msg.split(/(?<=[.!?])\s+|\n/) : [msg]).forEach(part => {   // jeder Satz beginnt eine neue Zeile
-            lines.push(''); part.split(' ').forEach(w => { const t = (lines.at(-1) + ' ' + w).trim(); if (c.measureText(t).width > A.W - 24 && lines.at(-1)) lines.push(w); else lines[lines.length - 1] = t; });
+        const fits = s => c.measureText(s).width <= A.W - 24;
+        const parts = !bySentence ? [msg] : msg.split('\n').flatMap(block => {   // \n = gewollter Umbruch
+            const ss = block.split(/(?<=[.!?])\s+/);
+            if (ss.length < 3) return ss;                       // 1–2 Sätze: jeder Satz eine Zeile
+            if (fits(block)) return [block];                    // 3+ kurze Sätze: eine Zeile, wenn sie passt
+            let k = 1; while (k < ss.length - 1 && fits(ss.slice(0, k + 1).join(' '))) k++;
+            return [ss.slice(0, k).join(' '), ss.slice(k).join(' ')];   // sonst zwei Zeilen, vorne so viel wie passt
+        });
+        parts.forEach(part => {   // was dann noch zu breit ist, bricht zwischen Wörtern um
+            lines.push(''); part.split(' ').forEach(w => { const t = (lines.at(-1) + ' ' + w).trim(); if (!fits(t) && lines.at(-1)) lines.push(w); else lines[lines.length - 1] = t; });
         });
         lines.forEach((l, i) => A.text(l, A.W / 2, y + i * (size + 3), size, col, 'center', f));
         return lines.length;
