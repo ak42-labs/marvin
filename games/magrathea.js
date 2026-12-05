@@ -13,6 +13,7 @@ const Magrathea = (() => {
         schwer: { tank: 700, soft: { vy: 12, vx: 6, ang: 10 * DEG }, hard: { vy: 18, vx: 10, ang: 15 * DEG } } };
     const BAR = 1.5, ZONE = 192, ZDIFF = 230;   // Dicke Landebalken; Titel/Game Over: ab ZONE = Steuerung wählen, ab ZDIFF = Schwierigkeit
     const PEAK = 160, LOW = 300;   // Gelände: höchster Gipfel / tiefster Punkt (Meldungen bleiben darüber frei)
+    const MENU_DIM = .06;   // Gelände auf Titel/Game Over: so stark gedimmt (kleiner = dunkler)
     const MAXANG = 1.1, MAXT = 50;   // größte Neigung (rad), voller Schub
     const CRASH = ['Ein neuer Krater. Stand nicht im Bauplan.', 'Ich sagte: sanft. Niemand hört mir zu.', 'Die Schwerkraft schlug zu. Absolut unerwartet!',
         'Aufgeschlagen. Der Planet hat es kaum bemerkt.', 'Das war kein Landen. Das war Geologie.',
@@ -154,7 +155,7 @@ const Magrathea = (() => {
                 A.text('Planetenbau. Bitte sanft aufsetzen.', A.W / 2, 108, 6, A.DIM, 'center', 'italic 300 Sora, sans-serif');
             }
             // Gelände: Rauchglas-Füllung, hauchdünne Kante, Landebalken liegen auf der Linie. Titel/Game Over: nur angedeutet
-            const menu = s.state === 'title' || s.state === 'over'; c.globalAlpha = menu ? .06 : 1;
+            const menu = s.state === 'title' || s.state === 'over'; c.globalAlpha = menu ? MENU_DIM : 1;
             c.beginPath(); c.moveTo(0, A.H); s.ground.forEach(p => c.lineTo(p.x, p.y)); c.lineTo(A.W, A.H); c.closePath();
             const fill = c.createLinearGradient(0, PEAK, 0, A.H); fill.addColorStop(0, 'rgba(255,178,92,.09)'); fill.addColorStop(1, 'rgba(255,178,92,0)');
             c.fillStyle = fill; c.fill();   // läuft nach unten aus
@@ -207,7 +208,7 @@ const Magrathea = (() => {
     };
     function modes(A) {   // Einstellungen (Titel und Game Over, immer an derselben Stelle): klassischer Arcade-Pfeil ► vor der Wahl
         const opt = (l, cx, y, on) => {
-            A.text(l, cx, y, 6, on ? A.FG : 'rgba(255,178,92,.35)');
+            A.text(l, cx, y, 6, on ? C : 'rgba(255,178,92,.55)');   // gewählt = Amber mit Pfeil, Rest gedämpftes Amber
             if (on) { const c = A.ctx(); c.font = "6px 'Press Start 2P'"; const x = cx - c.measureText(l).width / 2 - 9; for (let k = 0; k < 4; k++) A.rect(x - 1 + k, y - 6.5 + k, 1, 7 - 2 * k, C); }   // Pixel-Pfeil
         };
         [['normal', 'ARCADE'], ['profi', 'PROFI']].forEach(([m, l], i) => opt(l, A.W / 4 + i * A.W / 2, ZONE + 14, mode === m));   // intern weiter normal/profi (gespeicherte Wahl bleibt)
