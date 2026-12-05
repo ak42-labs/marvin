@@ -13,7 +13,7 @@ const Magrathea = (() => {
         schwer: { tank: 700, soft: { vy: 12, vx: 6, ang: 10 * DEG }, hard: { vy: 18, vx: 10, ang: 15 * DEG } } };
     const BAR = 1.5, ZONE = 192, ZDIFF = 230;   // Dicke Landebalken; Titel/Game Over: ab ZONE = Steuerung wählen, ab ZDIFF = Schwierigkeit
     const PEAK = 160, LOW = 300;   // Gelände: höchster Gipfel / tiefster Punkt (Meldungen bleiben darüber frei)
-    const MENU_DIM = .06;   // Gelände auf Titel/Game Over: so stark gedimmt (kleiner = dunkler)
+    const MENU_DIM = .035;   // Gelände auf Titel/Game Over: so stark gedimmt (kleiner = dunkler)
     const MAXANG = 1.1, MAXT = 50;   // größte Neigung (rad), voller Schub
     const CRASH = ['Ein neuer Krater. Stand nicht im Bauplan.', 'Ich sagte: sanft. Niemand hört mir zu.', 'Die Schwerkraft schlug zu. Absolut unerwartet!',
         'Aufgeschlagen. Der Planet hat es kaum bemerkt.', 'Das war kein Landen. Das war Geologie.',
@@ -206,14 +206,14 @@ const Magrathea = (() => {
             if (A.paused && s.state === 'play') A.text('PAUSE', A.W / 2, A.H / 2 - 40, 9, C);
         },
     };
-    function modes(A) {   // Einstellungen (Titel und Game Over, immer an derselben Stelle): klassischer Arcade-Pfeil ► vor der Wahl
-        const opt = (l, cx, y, on) => {
-            A.text(l, cx, y, 6, on ? C : 'rgba(255,178,92,.55)');   // gewählt = Amber mit Pfeil, Rest gedämpftes Amber
-            if (on) { const c = A.ctx(); c.font = "6px 'Press Start 2P'"; const x = cx - c.measureText(l).width / 2 - 9; for (let k = 0; k < 4; k++) A.rect(x - 1 + k, y - 6.5 + k, 1, 7 - 2 * k, C); }   // Pixel-Pfeil
+    function modes(A) {   // Einstellungen (Titel und Game Over, immer an derselben Stelle): zwei ruhige Zeilen, eng und mittig, Arcade-Pfeil ► vor der Wahl
+        const opt = (l, x, y, on) => {
+            A.text(l, x, y, 6, on ? C : 'rgba(255,178,92,.55)');   // gewählt = Amber mit Pfeil, Rest gedämpftes Amber
+            if (on) { const c = A.ctx(); c.font = "6px 'Press Start 2P'"; const ax = x - c.measureText(l).width / 2 - 9; for (let k = 0; k < 4; k++) A.rect(ax - 1 + k, y - 6.5 + k, 1, 7 - 2 * k, C); }   // Pixel-Pfeil
         };
-        [['normal', 'ARCADE'], ['profi', 'PROFI']].forEach(([m, l], i) => opt(l, A.W / 4 + i * A.W / 2, ZONE + 14, mode === m));   // intern weiter normal/profi (gespeicherte Wahl bleibt)
+        [['normal', 'ARCADE', -26], ['profi', 'PROFI', 30]].forEach(([m, l, dx]) => opt(l, A.W / 2 + dx, ZONE + 14, mode === m));   // intern weiter normal/profi (gespeicherte Wahl bleibt)
         A.text((mode === 'profi' ? 'Handy neigen' : 'Finger ziehen') + ':  ◄ ► lenken · ▲ Gas', A.W / 2, ZONE + 29, 6, 'rgba(255,243,230,.7)', 'center', '300 Sora, sans-serif');
-        [['leicht', 'LEICHT'], ['normal', 'NORMAL'], ['schwer', 'SCHWER']].forEach(([d, l], i) => opt(l, A.W / 6 + i * A.W / 3, ZDIFF + 14, diff === d));
+        [['leicht', 'LEICHT', -58], ['normal', 'NORMAL', 0], ['schwer', 'SCHWER', 58]].forEach(([d, l, dx]) => opt(l, A.W / 2 + dx, ZONE + 56, diff === d));   // etwas abgesetzt von der Erklärung
     }
     function say(A, msg, y, prompt, show) {   // Marvins Spruch: jeder Satz eine Zeile, groß; darunter die Aufforderung (blinkt)
         const n = wrap(A, msg, y, C, 8, true);
