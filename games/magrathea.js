@@ -6,7 +6,7 @@
 const Magrathea = (() => {
     const C = '#FFB25C';
     const SHIP = ['...XXX...', '..X...X..', '.X.X.X.X.', '.X.....X.', 'XXXXXXXXX', '.X.XXX.X.', '.X.....X.', 'X.......X', 'X.......X'];   // Kapsel mit Marvins Augen
-    const PADS = [{ m: 2, name: 'WÜSTE' }, { m: 3, name: 'KÜSTE' }, { m: 5, name: 'FJORD' }, { m: 10, name: 'LUXUS' }];   // je schmaler, desto mehr Punkte; ×10 ab Baustelle 3. Themenwelten (Namens-Sets je Baustelle) folgen
+    const PADS = [{ m: 2, name: 'WÜSTE' }, { m: 3, name: 'KÜSTE' }, { m: 5, name: 'FJORD' }, { m: 10, name: 'NORWY' }];   // je schmaler, desto mehr Punkte; ×10 ab Baustelle 3. Themenwelten (Namens-Sets je Baustelle) folgen
     const DEG = Math.PI / 180, DIFF = {   // Tank; sanft (volle Punkte) bzw. hart (halbe Punkte) bis: Fallen, Seitwärts, Schräglage
         leicht: { tank: 999, soft: { vy: 18, vx: 10, ang: 15 * DEG }, hard: { vy: 28, vx: 15, ang: 22 * DEG } },
         normal: { tank: 850, soft: { vy: 15, vx: 8, ang: 12 * DEG }, hard: { vy: 22, vx: 12, ang: 18 * DEG } },
@@ -28,7 +28,7 @@ const Magrathea = (() => {
         'Treibstoff knapp. Keine Panik. Oder doch?', 'Fast leer. Keine Tankstelle in Sicht.'];
     const EMPTY = ['Tank leer. Endlich CO2-neutral.', 'Treibstoff ade. Die Schwerkraft freut sich.', 'Leer. Wie das Universum. Nur kleiner.',
         'Kein Treibstoff. CO2-Steuer zahlst du trotzdem.', 'Leer. Ab jetzt nur noch Physik.'];
-    const HARD = ['Die Kapsel ist nicht amüsiert.', 'Hart, aber heil. Wie mein Gemüt.', 'Unten. Mein Rückgrat auch.'];
+    const HARD = ['Die Kapsel ist nicht amüsiert.', 'Hart, aber heil. Wie mein Gemüt.', 'Unten.\u00A0Mein Rückgrat auch.', 'TÜV Süd grüßt.'];   // \u00A0 = bleibt in einer Zeile
     const LAST = 'Das letzte Leben. Ein Lichtblick.';
     const keys = {}, touch = new Map(), tiltNow = { g: 0, b: 0, ok: false };   // touch: Finger-ID → Aufsetzpunkt + Werte von da
     let kTap = false, s, mode = 'normal', diff = 'normal';
@@ -154,7 +154,7 @@ const Magrathea = (() => {
                 A.text('Planetenbau. Bitte sanft aufsetzen.', A.W / 2, 108, 6, A.DIM, 'center', 'italic 300 Sora, sans-serif');
             }
             // Gelände: Rauchglas-Füllung, hauchdünne Kante, Landebalken liegen auf der Linie. Titel/Game Over: nur angedeutet
-            const menu = s.state === 'title' || s.state === 'over'; c.globalAlpha = menu ? .15 : 1;
+            const menu = s.state === 'title' || s.state === 'over'; c.globalAlpha = menu ? .06 : 1;
             c.beginPath(); c.moveTo(0, A.H); s.ground.forEach(p => c.lineTo(p.x, p.y)); c.lineTo(A.W, A.H); c.closePath();
             const fill = c.createLinearGradient(0, PEAK, 0, A.H); fill.addColorStop(0, 'rgba(255,178,92,.09)'); fill.addColorStop(1, 'rgba(255,178,92,0)');
             c.fillStyle = fill; c.fill();   // läuft nach unten aus
@@ -171,7 +171,10 @@ const Magrathea = (() => {
                 return;
             }
             // Anzeigen: Treibstoff, Fallen, Seitwärts (blinkt, wenn zu schnell zum Landen)
-            const zone = (v, k) => v <= DIFF[diff].soft[k] ? C : v <= DIFF[diff].hard[k] ? '#FF8A6A' : '#FF3B30';   // sanft Amber · hart Orange-Rot (Marvins Herzchen) · Absturz Rot
+            const mix = (a, b, f) => 'rgb(' + a.map((x, i) => Math.round(x + (b[i] - x) * clamp(f, 0, 1))).join(',') + ')';
+            const AMB = [255, 178, 92], ORA = [255, 140, 64], TER = [226, 96, 70];   // Amber → warmes Orange → Terrakotta (gedämpft, keine Signalfarben)
+            const zone = (v, k) => { const so = DIFF[diff].soft[k], ha = DIFF[diff].hard[k];   // fließender Übergang: ab 70 % von „sanft“ wird es wärmer
+                return v <= so ? mix(AMB, ORA, (v - so * .7) / (so * .3)) : mix(ORA, TER, (v - so) / (ha - so)); };
             const lowTank = s.state === 'play' && s.fuel < s.fuel0 * .2, tc = lowTank && s.t % .5 < .25 ? 'rgba(255,178,92,.2)' : C;   // unter 20 % blinkt die Tankanzeige
             if (s.state !== 'over') {   // bei Game Over kein Tank
                 A.text('TANK', 8, 30, 5, tc, 'left'); A.round(32, 25.5, 50, 5, 2, null, 'rgba(255,178,92,.6)'); A.rect(33, 26.5, 48 * s.fuel / s.fuel0, 3, tc);
@@ -202,11 +205,14 @@ const Magrathea = (() => {
             if (A.paused && s.state === 'play') A.text('PAUSE', A.W / 2, A.H / 2 - 40, 9, C);
         },
     };
-    function modes(A) {   // Einstellungen (Titel und Game Over, immer an derselben Stelle): aktive Wahl = Amber-Feld, sonst Rahmen
-        const pill = (l, cx, y, w, on) => { A.round(cx - w / 2, y, w, 15, 7, on ? C : null, on ? null : 'rgba(255,178,92,.45)'); A.text(l, cx, y + 10.5, 6, on ? '#140D06' : 'rgba(255,178,92,.6)'); };
-        [['normal', 'ARCADE'], ['profi', 'PROFI']].forEach(([m, l], i) => pill(l, A.W / 4 + i * A.W / 2, ZONE + 4, 70, mode === m));   // intern weiter normal/profi (gespeicherte Wahl bleibt)
-        A.text((mode === 'profi' ? 'Handy neigen' : 'Finger ziehen') + ':  ◄ ► lenken · ▲ Gas', A.W / 2, ZONE + 31, 6, A.DIM, 'center', '300 Sora, sans-serif');
-        [['leicht', 'LEICHT'], ['normal', 'NORMAL'], ['schwer', 'SCHWER']].forEach(([d, l], i) => pill(l, A.W / 6 + i * A.W / 3, ZDIFF + 4, 52, diff === d));
+    function modes(A) {   // Einstellungen (Titel und Game Over, immer an derselben Stelle): klassischer Arcade-Pfeil ► vor der Wahl
+        const opt = (l, cx, y, on) => {
+            A.text(l, cx, y, 6, on ? A.FG : 'rgba(255,178,92,.35)');
+            if (on) { const c = A.ctx(); c.font = "6px 'Press Start 2P'"; const x = cx - c.measureText(l).width / 2 - 9; for (let k = 0; k < 4; k++) A.rect(x - 1 + k, y - 6.5 + k, 1, 7 - 2 * k, C); }   // Pixel-Pfeil
+        };
+        [['normal', 'ARCADE'], ['profi', 'PROFI']].forEach(([m, l], i) => opt(l, A.W / 4 + i * A.W / 2, ZONE + 14, mode === m));   // intern weiter normal/profi (gespeicherte Wahl bleibt)
+        A.text((mode === 'profi' ? 'Handy neigen' : 'Finger ziehen') + ':  ◄ ► lenken · ▲ Gas', A.W / 2, ZONE + 29, 6, 'rgba(255,243,230,.7)', 'center', '300 Sora, sans-serif');
+        [['leicht', 'LEICHT'], ['normal', 'NORMAL'], ['schwer', 'SCHWER']].forEach(([d, l], i) => opt(l, A.W / 6 + i * A.W / 3, ZDIFF + 14, diff === d));
     }
     function say(A, msg, y, prompt, show) {   // Marvins Spruch: jeder Satz eine Zeile, groß; darunter die Aufforderung (blinkt)
         const n = wrap(A, msg, y, C, 8, true);
@@ -217,7 +223,7 @@ const Magrathea = (() => {
         c.font = f.replace(/(Sora|'Press)/, size + 'px $1'); const lines = [];
         const fits = s => c.measureText(s).width <= A.W - 24;
         const parts = !bySentence ? [msg] : msg.split('\n').flatMap(block => {   // \n = gewollter Umbruch
-            const ss = block.split(/(?<=[.!?])\s+/);
+            const ss = block.split(/(?<=[.!?]) +/);   // nur normales Leerzeichen trennt (geschütztes bleibt)
             if (ss.length < 3) return ss;                       // 1–2 Sätze: jeder Satz eine Zeile
             if (fits(block)) return [block];                    // 3+ kurze Sätze: eine Zeile, wenn sie passt
             let k = 1; while (k < ss.length - 1 && fits(ss.slice(0, k + 1).join(' '))) k++;
