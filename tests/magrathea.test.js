@@ -40,7 +40,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript' };
     await finger('pointermove', .5, .6 - 20 / 320); await wait(100);
     d = await D(); ok(d.thr > .4 && d.thr < .6, `halb rauf = halbes Gas (${d.thr.toFixed(2)})`);
     await finger('pointermove', .5, .6 - 90 / 320); await wait(500);
-    d = await D(); ok(d.thr === 1 && d.vy < 0 && d.fuel < 100, `ganz rauf = volles Gas, Kapsel steigt (vy ${d.vy.toFixed(1)})`);
+    d = await D(); ok(d.thr === 1 && d.vy < 0 && d.fuel < 850, `ganz rauf = volles Gas, Kapsel steigt (vy ${d.vy.toFixed(1)})`);
     await finger('pointermove', .5 + 30 / 180, .6 - 90 / 320); await wait(100);
     d = await D(); ok(d.ang > .5 && d.ang < .6, `seitlich ziehen = kippt stufenlos (Winkel ${d.ang.toFixed(2)})`);
     await finger('pointerup', .66, .32); await wait(100);
@@ -68,6 +68,16 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript' };
     await wait(1300); await page.mouse.click(box.x + 20, box.y + 20); await wait(200);
     ok((await S()).state === 'play', 'Tipp = nächste Baustelle');
 
+    // Harte Landung (NORMAL: sanft bis 15, hart bis 22) = gelandet, halbe Punkte
+    await page.evaluate(() => { const s = Magrathea.debug(), p = s.pads[1]; Object.assign(s, { x: (p.x1 + p.x2) / 2, y: p.y - 7, vy: 18, vx: 0, ang: 0, fuel: 600 }); });
+    await wait(800);
+    let h = await page.evaluate(() => { const s = Magrathea.debug(); return { state: s.state, hard: s.hard, gain: s.gain, m: s.pad && s.pad.m }; });
+    ok(h.state === 'landed' && h.hard && h.gain === 600 * h.m / 2, `hart aufgesetzt = HART GELANDET, halbe Punkte (${h.gain} = 600 × ${h.m} / 2)`);
+    await wait(1300); await page.mouse.click(box.x + 20, box.y + 20); await wait(200);
+    h = await page.evaluate(() => { const s = Magrathea.debug(); return { n: s.pads.length, m10: s.pads.some(p => p.m === 10), fuel: s.fuel }; });
+    ok(h.n === 4 && h.m10, 'ab Baustelle 3: vier Landeflächen, eine davon ×10');
+    ok(Math.round(h.fuel) === 850, `neue Baustelle = Tank voll (NORMAL 850, jetzt ${Math.round(h.fuel)})`);
+
     // Zu schnell: Absturz, ein Leben weniger
     await place(60); await wait(800);
     s = await S();
@@ -83,9 +93,14 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript' };
     await page.evaluate(() => Object.assign(Magrathea.debug(), { lives: 1, state: 'play', vy: 60, ang: 0 }));
     await wait(1500); ok((await S()).state === 'over', 'letztes Leben weg = Game Over');
     await page.screenshot({ path: process.env.SHOT4 || '/dev/null' }).catch(() => {});
-    await finger('pointerdown', .75, 290 / 320); await finger('pointerup', .75, 290 / 320); await wait(300);
+    ok(await page.evaluate(() => +localStorage.getItem('marvin.magratheaHi.normal')) > 0, 'Rekord für NORMAL gespeichert');
+    await finger('pointerdown', .83, 305 / 320); await finger('pointerup', .83, 305 / 320); await wait(150);
+    ok((await S()).state === 'over' && await page.evaluate(() => localStorage.getItem('marvin.magratheaDiff')) === 'schwer' && await page.evaluate(() => Magrathea.debug().hi) === 0, 'Game Over: SCHWER wählen, eigener Rekord (noch 0)');
+    await finger('pointerdown', .5, 305 / 320); await finger('pointerup', .5, 305 / 320); await wait(150);
+    ok(await page.evaluate(() => Magrathea.debug().hi) > 0, 'zurück auf NORMAL zeigt dessen Rekord');
+    await finger('pointerdown', .75, 270 / 320); await finger('pointerup', .75, 270 / 320); await wait(300);
     ok((await S()).state === 'over' && await page.evaluate(() => localStorage.getItem('marvin.magratheaMode')) === 'profi', 'Game Over: unten Modus wählen (PROFI), startet nicht');
-    await finger('pointerdown', .25, 290 / 320); await finger('pointerup', .25, 290 / 320); await wait(100);
+    await finger('pointerdown', .25, 270 / 320); await finger('pointerup', .25, 270 / 320); await wait(100);
     ok(await page.evaluate(() => localStorage.getItem('marvin.magratheaMode')) === 'normal', 'Game Over: zurück auf NORMAL');
     await finger('pointerdown', .5, .4); await finger('pointermove', .6, .4); await wait(400);
     s = await page.evaluate(() => { const s = Magrathea.debug(); return { state: s.state, x: s.x, y: s.y, ang: s.ang, score: s.score }; });
@@ -96,7 +111,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript' };
     // PROFI: nur Neigen, Nullstellung beim Start; Finger tun nichts
     const tilt = (g, b) => page.evaluate(([g, b]) => dispatchEvent(Object.assign(new Event('deviceorientation'), { gamma: g, beta: b })), [g, b]);
     await page.goto(ORIGIN + 'games/magrathea.html?ton=0'); await wait(400);
-    await page.mouse.click(box.x + box.width * .75, box.y + box.height * 290 / 320); await wait(150);
+    await page.mouse.click(box.x + box.width * .75, box.y + box.height * 270 / 320); await wait(150);
     ok((await page.evaluate(() => Magrathea.debug().state)) === 'title', 'Modus-Wahl unten startet das Spiel nicht');
     await tilt(8, 55); await page.mouse.click(box.x + box.width / 2, box.y + box.height * .4); await wait(150);
     await page.evaluate(() => Object.assign(Magrathea.debug(), { y: 60, vy: 0, vx: 0 }));
@@ -114,7 +129,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript' };
 
     // Tank unter 20 % blinkt (Anzeige wechselt zwischen hell und blass)
     await page.mouse.click(box.x + box.width / 2, box.y + box.height * .4); await wait(150);
-    await page.evaluate(() => Object.assign(Magrathea.debug(), { fuel: 15, y: 60, vy: 0 }));
+    await page.evaluate(() => Object.assign(Magrathea.debug(), { fuel: 150, y: 60, vy: 0 }));
     const px = () => page.evaluate(() => { const c = document.getElementById('cv'), k = c.width / 180, d = c.getContext('2d').getImageData(Math.round(34 * k), Math.round(28 * k), 1, 1).data; return d[3]; });   // Deckkraft (Canvas ist durchsichtig, Farbe bleibt gleich)
     const seen = new Set(); for (let i = 0; i < 8; i++) { seen.add((await px()) > 150); await wait(70); }
     ok(seen.size === 2, 'Tank unter 20 % blinkt');

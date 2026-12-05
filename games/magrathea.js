@@ -1,15 +1,21 @@
 // Magrathea – Spiel 3 (Lande-Genre, eigenes Design). Pixel, einfarbig Bernstein. Der Planet ist noch im Bau:
 // Marvins Kapsel muss auf einer Baustelle aufsetzen. Gas und Neigung stufenlos, immer nur EINE Steuerung aktiv:
-// NORMAL = ein Finger irgendwo: seitlich ziehen = kippen, nach oben ziehen = Gas. PROFI = nur Neigen (seitlich = kippen,
+// ARCADE = ein Finger irgendwo: seitlich ziehen = kippen, nach oben ziehen = Gas. PROFI = nur Neigen (seitlich = kippen,
 // nach vorne = Gas), Nullstellung = Haltung beim Start jeder Runde. Mac: Pfeil hoch / Leertaste = Gas, Pfeil links/rechts = kippen.
+// Schwierigkeit LEICHT/NORMAL/SCHWER: Tankinhalt + Grenzen für sanfte / harte (halbe Punkte) Landung, je eigener Rekord.
 const Magrathea = (() => {
     const C = '#FFB25C';
     const SHIP = ['...XXX...', '..X...X..', '.X.X.X.X.', '.X.....X.', 'XXXXXXXXX', '.X.XXX.X.', '.X.....X.', 'X.......X', 'X.......X'];   // Kapsel mit Marvins Augen
-    const PADS = [{ name: 'WÜSTE', m: 2 }, { name: 'KÜSTE', m: 3 }, { name: 'FJORD', m: 5 }];   // je schmaler, desto mehr Punkte
-    const BAR = 1.5, ZONE = 266;   // Dicke Landebalken; ab ZONE = Modus-Wahl (nur Titel/Game Over)
+    const PADS = [   // je schmaler, desto mehr Punkte; Name wird pro Baustelle aus der Liste gezogen. ×10 = Luxus, ab Baustelle 3
+        { m: 2, names: ['WÜSTE', 'STEPPE', 'PARKPLATZ'] }, { m: 3, names: ['KÜSTE', 'STRAND', 'BRAUEREI', 'HOCHEBENE'] },
+        { m: 5, names: ['FJORD', 'GLETSCHER', 'VULKAN', 'ALM'] }, { m: 10, names: ['KITZBÜHEL', 'GOLFPLATZ', 'YACHTHAFEN', 'PENTHOUSE'] }];
+    const DEG = Math.PI / 180, DIFF = {   // Tank; sanft (volle Punkte) bzw. hart (halbe Punkte) bis: Fallen, Seitwärts, Schräglage
+        leicht: { tank: 999, soft: { vy: 18, vx: 10, ang: 15 * DEG }, hard: { vy: 28, vx: 15, ang: 22 * DEG } },
+        normal: { tank: 850, soft: { vy: 15, vx: 8, ang: 12 * DEG }, hard: { vy: 22, vx: 12, ang: 18 * DEG } },
+        schwer: { tank: 700, soft: { vy: 12, vx: 6, ang: 10 * DEG }, hard: { vy: 18, vx: 10, ang: 15 * DEG } } };
+    const BAR = 1.5, ZONE = 256, ZDIFF = 290;   // Dicke Landebalken; ab ZONE = Steuerung wählen, ab ZDIFF = Schwierigkeit (nur Titel/Game Over)
     const PEAK = 160, LOW = 300;   // Gelände: höchster Gipfel / tiefster Punkt (Meldungen bleiben darüber frei)
     const MAXANG = 1.1, MAXT = 50;   // größte Neigung (rad), voller Schub
-    const LIMIT = { vy: 15, vx: 8, ang: .22 };   // sanft = langsamer als das, fast aufrecht
     const CRASH = ['Ein neuer Krater. Stand nicht im Bauplan.', 'Ich sagte: sanft. Niemand hört mir zu.', 'Die Schwerkraft schlug zu. Absolut unerwartet!',
         'Aufgeschlagen. Der Planet hat es kaum bemerkt.', 'Das war kein Landen. Das war Geologie.',
         'Bruchlandung. Betonung auf Bruch.', 'Der Bauplan sah hier eine Brauerei vor.', 'Trümmer. Wieder einmal Trümmer.', 'Auch eine Art anzukommen.',
@@ -24,18 +30,20 @@ const Magrathea = (() => {
         'Treibstoff knapp. Keine Panik. Oder doch?', 'Fast leer. Keine Tankstelle in Sicht.'];
     const EMPTY = ['Tank leer. Endlich CO2-neutral.', 'Treibstoff ade. Die Schwerkraft freut sich.', 'Leer. Wie das Universum. Nur kleiner.',
         'Kein Treibstoff. CO2-Steuer zahlst du trotzdem.', 'Leer. Ab jetzt nur noch Physik.'];
+    const HARD = ['Gelandet. Die Kapsel sieht das anders.', 'Hart, aber heil. Wie mein Gemüt.', 'Unten. Mein Rückgrat auch.'];
     const LAST = 'Das letzte Leben. Ein Lichtblick.';
     const keys = {}, touch = new Map(), tiltNow = { g: 0, b: 0, ok: false };   // touch: Finger-ID → Aufsetzpunkt + Werte von da
-    let kTap = false, s, mode = 'normal';
-    try { mode = localStorage.getItem('marvin.magratheaMode') || 'normal'; } catch (e) {}
+    let kTap = false, s, mode = 'normal', diff = 'normal';
+    try { mode = localStorage.getItem('marvin.magratheaMode') || 'normal'; diff = localStorage.getItem('marvin.magratheaDiff') || 'normal'; } catch (e) {}
+    const hiGet = () => { try { return +(localStorage.getItem('marvin.magratheaHi.' + diff) || 0); } catch (e) { return 0; } };   // ein Rekord je Schwierigkeit
 
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
     let lastMsg; const pick = a => { let m; do m = a[Math.floor(Math.random() * a.length)]; while (m === lastMsg); return lastMsg = m; };   // nie zweimal derselbe Spruch hintereinander
-    function terrain(A, n) {   // zackiges Gelände mit drei flachen Landeflächen, je eine pro Drittel
-        const ws = [Math.max(24, 36 - n * 2), Math.max(18, 27 - n * 2), Math.max(14, 19 - n)];   // schmaler je Baustelle; FJORD nie unter 1,5× Kapsel
+    function terrain(A, n) {   // zackiges Gelände mit flachen Landeflächen (3, ab Baustelle 3 vier), je eine pro Abschnitt
+        const ws = [Math.max(24, 36 - n * 2), Math.max(18, 27 - n * 2), Math.max(14, 19 - n), 12];   // schmaler je Baustelle; ×5 nie unter 1,5× Kapsel, ×10 knapp breiter als die Beine
         const rough = 100 + Math.min(n, 7) * 9;   // Gelände schroffer je Baustelle (größere Sprünge, steilere Flanken), ab Baustelle 8 gleich
-        const reg = [0, 1, 2].sort(() => Math.random() - .5);
-        s.pads = PADS.map((p, i) => { const w = ws[i], x1 = Math.round(reg[i] * 60 + 4 + Math.random() * (52 - w)); return { ...p, x1, x2: x1 + w, y: Math.round(220 + Math.random() * 68) }; }).sort((a, b) => a.x1 - b.x1);
+        const k = n >= 2 ? 4 : 3, seg = A.W / k, reg = [...Array(k).keys()].sort(() => Math.random() - .5);
+        s.pads = PADS.slice(0, k).map((p, i) => { const w = ws[i], x1 = Math.round(reg[i] * seg + 4 + Math.random() * (seg - 8 - w)); return { m: p.m, name: p.names[Math.floor(Math.random() * p.names.length)], x1, x2: x1 + w, y: Math.round(220 + Math.random() * 68) }; }).sort((a, b) => a.x1 - b.x1);
         const pts = []; let x = 0, y = 235 + Math.random() * 40;
         const jag = to => { while (x < to) { pts.push({ x, y }); x += 5 + Math.random() * 7; y = clamp(y + (Math.random() - .5) * rough, PEAK, LOW); } };
         s.pads.forEach(p => { jag(p.x1 - 3); pts.push({ x: p.x1, y: p.y }, { x: p.x2, y: p.y }); x = p.x2 + 4 + Math.random() * 4; y = p.y + (Math.random() - .5) * 30; });
@@ -50,7 +58,7 @@ const Magrathea = (() => {
     }
     function level(A, n) {
         s.n = n; terrain(A, n);
-        s.g = 16 * (1 + Math.min(Math.floor(n / 2), 4) * .075); s.fuel = s.fuel0 = 100;   // Schwerkraft alle 2 Baustellen +7,5 % (max +30 %), Tank immer voll
+        s.g = 16 * (1 + Math.min(Math.floor(n / 2), 4) * .075); s.fuel = s.fuel0 = DIFF[diff].tank;   // Schwerkraft alle 2 Baustellen +7,5 % (max +30 %), Tank jede Baustelle voll
         s.x = 20 + Math.random() * (A.W - 40); s.y = 54; s.vx = (Math.random() - .5) * 30; s.vy = 0; s.ang = 0;
         s.state = 'play'; s.banner = 2; s.msg = 'BAUSTELLE ' + (n + 1); s.hold = 0; s.thr = 0; s.low = false;
         s.zero = { ...tiltNow };   // Profi: so wie das Handy jetzt gehalten wird = gerade, kein Gas
@@ -73,13 +81,17 @@ const Magrathea = (() => {
                 addEventListener('pointerdown', e => {   // ganze Seite ist Steuerfläche (auch unter dem Bild), nur die Knöpfe nicht. Aufsetzpunkt = aktuelle Neigung/Gas
                     if (e.target.closest?.('button')) return; kTap = true;
                     const p = pos(e); touch.clear(); touch.set(e.pointerId, { ...p, x0: p.x, y0: p.y, a0: s.ang, t0: s.thr });
-                    if ((s.state === 'title' || s.state === 'over') && p.y > ZONE && p.y <= A.H) { mode = p.x < A.W / 2 ? 'normal' : 'profi'; s.pickMode = true; try { localStorage.setItem('marvin.magratheaMode', mode); } catch (e) {} }
+                    if ((s.state === 'title' || s.state === 'over') && p.y > ZONE && p.y <= A.H) {   // unten wählen statt starten
+                        s.pickMode = true;
+                        if (p.y < ZDIFF) mode = p.x < A.W / 2 ? 'normal' : 'profi'; else { diff = ['leicht', 'normal', 'schwer'][Math.min(2, Math.floor(p.x / (A.W / 3)))]; s.hi = hiGet(); if (s.state === 'title') s.fuel = s.fuel0 = DIFF[diff].tank; }
+                        try { localStorage.setItem('marvin.magratheaMode', mode); localStorage.setItem('marvin.magratheaDiff', diff); } catch (e) {}
+                    }
                 });
                 addEventListener('pointermove', e => { const f = touch.get(e.pointerId); if (f) Object.assign(f, pos(e)); });
                 const up = e => touch.delete(e.pointerId); addEventListener('pointerup', up); addEventListener('pointercancel', up);
                 addEventListener('deviceorientation', e => { if (e.gamma == null) return; tiltNow.g = e.gamma; tiltNow.b = e.beta; tiltNow.ok = true; });
             }
-            s = { lives: 3, score: 0, parts: [], t: 0, hi: +(localStorage.getItem('marvin.magratheaHi') || 0) };
+            s = { lives: 3, score: 0, parts: [], t: 0, hi: hiGet() };
             level(A, 0); s.state = 'title';
         },
         update(A, dt) {
@@ -109,7 +121,7 @@ const Magrathea = (() => {
             s.thrust = s.thr > .02;
             let ax = 0, ay = s.g;
             if (s.thrust) {
-                ax = Math.sin(s.ang) * MAXT * s.thr; ay -= Math.cos(s.ang) * MAXT * s.thr; s.fuel = Math.max(0, s.fuel - 10 * s.thr * dt);
+                ax = Math.sin(s.ang) * MAXT * s.thr; ay -= Math.cos(s.ang) * MAXT * s.thr; s.fuel = Math.max(0, s.fuel - 100 * s.thr * dt);   // Vollgas ≈ 100 pro Sekunde
                 if ((s.hum = (s.hum || 0) - dt) < 0) { s.hum = .09; A.beep(45 + s.thr * 40 + Math.random() * 10, .08, 'sawtooth'); }
                 if (Math.random() < s.thr) s.parts.push({ x: s.x - Math.sin(s.ang) * 6, y: s.y + Math.cos(s.ang) * 6, vx: -Math.sin(s.ang) * 30 + (Math.random() - .5) * 14, vy: Math.cos(s.ang) * 30, l: .25 });
                 if (!s.fuel) { s.msg = pick(EMPTY); s.banner = 5; s.thr = 0; }
@@ -120,16 +132,19 @@ const Magrathea = (() => {
             if (s.y < 10) { s.y = 10; s.vy = Math.max(0, s.vy); }
             const h = hull(s.ang);
             if (!h.some(p => p.y >= groundY(p.x))) return;
-            // Bodenkontakt: sanft auf einer Landefläche = gelandet, sonst Absturz
-            const [l, r] = h, pad = s.pads.find(p => l.x >= p.x1 && r.x <= p.x2);
-            if (pad && Math.abs(s.vy) <= LIMIT.vy && Math.abs(s.vx) <= LIMIT.vx && Math.abs(s.ang) <= LIMIT.ang) {
+            // Bodenkontakt auf einer Landefläche: sanft = volle Punkte, hart = halbe Punkte, sonst Absturz
+            const [l, r] = h, pad = s.pads.find(p => l.x >= p.x1 && r.x <= p.x2), D = DIFF[diff];
+            const within = L => Math.abs(s.vy) <= L.vy && Math.abs(s.vx) <= L.vx && Math.abs(s.ang) <= L.ang;
+            if (pad && within(D.hard)) {
+                s.hard = !within(D.soft);
                 s.y = pad.y - BAR - 4.5; s.ang = 0; s.vx = s.vy = 0; s.state = 'landed'; s.t = 0; s.thrust = false;
-                s.gain = pad.m * 50 + Math.round(s.fuel); s.score += s.gain; s.pad = pad; s.msg = pick(LANDED);
+                s.gain = Math.round(Math.max(s.fuel, 50) * pad.m / (s.hard ? 2 : 1));   // Rest-Tank × Faktor (mind. 50 × Faktor), hart = die Hälfte
+                s.score += s.gain; s.pad = pad; s.msg = pick(s.hard ? HARD : LANDED);
                 A.beep(523, .1); A.beep(659, .12); A.beep(784, .2);
             } else {
                 s.state = 'crashed'; s.t = 0; s.thrust = false; s.msg = pick(CRASH); A.beep(110, .5, 'sawtooth');
                 for (let i = 0; i < 24; i++) s.parts.push({ x: s.x, y: s.y, vx: (Math.random() - .5) * 90, vy: -Math.random() * 70, l: .6 + Math.random() * .6 });
-                if (--s.lives <= 0) { s.state = 'over'; if (s.score > s.hi) try { localStorage.setItem('marvin.magratheaHi', s.score); } catch (e) {} }
+                if (--s.lives <= 0) { s.state = 'over'; if (s.score > s.hi) try { localStorage.setItem('marvin.magratheaHi.' + diff, s.score); } catch (e) {} }
             }
         },
         draw(A) {
@@ -159,10 +174,11 @@ const Magrathea = (() => {
             const warn = (bad) => bad && s.t % .4 < .2 ? 'rgba(255,178,92,.25)' : C;
             const lowTank = s.state === 'play' && s.fuel < s.fuel0 * .2, tc = lowTank && s.t % .5 < .25 ? 'rgba(255,178,92,.2)' : C;   // unter 20 % blinkt die Tankanzeige
             A.text('TANK', 8, 30, 5, tc, 'left'); A.round(32, 25.5, 50, 5, 2, null, 'rgba(255,178,92,.6)'); A.rect(33, 26.5, 48 * s.fuel / s.fuel0, 3, tc);
+            A.text(String(Math.ceil(s.fuel)).padStart(4, '0'), 87, 30, 5, tc, 'left');   // zählt beim Gasgeben herunter
             if (s.state === 'play') {   // Tempo direkt neben der Kapsel, dort wo man hinschaut
                 const right = s.x < A.W - 40, tx = right ? s.x + 9 : s.x - 9, al = right ? 'left' : 'right';
-                A.text('↓' + Math.round(Math.max(0, s.vy)), tx, s.y - 1, 5, warn(s.vy > LIMIT.vy), al);
-                A.text('↔' + Math.round(Math.abs(s.vx)), tx, s.y + 6, 5, warn(Math.abs(s.vx) > LIMIT.vx), al);
+                A.text('↓' + Math.round(Math.max(0, s.vy)), tx, s.y - 1, 5, warn(s.vy > DIFF[diff].soft.vy), al);
+                A.text('↔' + Math.round(Math.abs(s.vx)), tx, s.y + 6, 5, warn(Math.abs(s.vx) > DIFF[diff].soft.vx), al);
             }
             c.shadowColor = A.GLOW; c.shadowBlur = 3;
             s.parts.forEach(p => A.rect(Math.round(p.x), Math.round(p.y), 1, 1, C));
@@ -175,7 +191,7 @@ const Magrathea = (() => {
             c.shadowBlur = 0;
             for (let i = 0; i < s.lives - 1; i++) { c.save(); c.translate(A.W - 12 - i * 12, 28); c.scale(.7, .7); c.fillStyle = C; SHIP.forEach((r, j) => { for (let k = 0; k < r.length; k++) if (r[k] === 'X') c.fillRect(k - 4.5, j - 4.5, 1, 1); }); c.restore(); }
             if (s.state === 'landed') {
-                A.text('GELANDET', A.W / 2, 96, 11, C); A.text(`${s.pad.name} ×${s.pad.m} · +${s.gain}`, A.W / 2, 112, 6, C);
+                A.text(s.hard ? 'HART GELANDET' : 'GELANDET', A.W / 2, 96, s.hard ? 9 : 11, C); A.text(`${s.pad.name} ×${s.pad.m} · +${s.gain}`, A.W / 2, 112, 6, C);
                 say(A, s.msg, 132, 'TIPPEN', s.t > 1.2);
             }
             if (s.state === 'crashed') say(A, s.msg, 110, 'TIPPEN', s.t > 1.2);
@@ -185,10 +201,12 @@ const Magrathea = (() => {
         },
     };
     function modes(A) {   // Modus-Wahl unten (Titelbild und Game Over)
-        const c = A.ctx(), g = c.createLinearGradient(0, ZONE - 10, 0, ZONE + 14); g.addColorStop(0, 'rgba(7,5,4,0)'); g.addColorStop(1, 'rgba(7,5,4,.92)');
-        c.fillStyle = g; c.fillRect(0, ZONE - 10, A.W, A.H - ZONE + 10);   // Gelände dahinter abdunkeln, damit die Schrift lesbar bleibt
-        [['normal', 'ARCADE', A.W / 4], ['profi', 'PROFI', A.W * .75]].forEach(([m, l, x]) => A.text(l, x, ZONE + 22, 7, mode === m ? C : 'rgba(255,178,92,.3)'));   // intern weiter normal/profi (gespeicherte Wahl bleibt)
-        A.text((mode === 'profi' ? 'Handy neigen' : 'Finger ziehen') + ':  ◄ ► lenken · ▲ Gas', A.W / 2, ZONE + 40, 7, A.DIM, 'center', '300 Sora, sans-serif');
+        const c = A.ctx(), g = c.createLinearGradient(0, ZONE - 22, 0, ZONE + 2); g.addColorStop(0, 'rgba(7,5,4,0)'); g.addColorStop(1, 'rgba(7,5,4,.97)');
+        c.fillStyle = g; c.fillRect(0, ZONE - 22, A.W, A.H - ZONE + 22);   // Gelände dahinter abdunkeln, damit die Schrift lesbar bleibt
+        const dim = 'rgba(255,178,92,.3)';   // Steuerung mit Erklärung direkt darunter, Schwierigkeit getrennt darunter
+        [['normal', 'ARCADE', A.W / 4], ['profi', 'PROFI', A.W * .75]].forEach(([m, l, x]) => A.text(l, x, ZONE + 14, 7, mode === m ? C : dim));   // intern weiter normal/profi (gespeicherte Wahl bleibt)
+        A.text((mode === 'profi' ? 'Handy neigen' : 'Finger ziehen') + ':  ◄ ► lenken · ▲ Gas', A.W / 2, ZONE + 26, 6, A.DIM, 'center', '300 Sora, sans-serif');
+        [['leicht', 'LEICHT'], ['normal', 'NORMAL'], ['schwer', 'SCHWER']].forEach(([d, l], i) => A.text(l, A.W / 6 + i * A.W / 3, ZDIFF + 16, 6, diff === d ? C : dim));
     }
     function say(A, msg, y, prompt, show) {   // Marvins Spruch: jeder Satz eine Zeile, groß; darunter die Aufforderung (blinkt)
         const n = wrap(A, msg, y, C, 8, true);
