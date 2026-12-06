@@ -69,12 +69,12 @@ Versionsgeschichte im Detail: `docs/changelog.md` (alle Zeilen „Magrathea …�
   - Alpen: Kletterwand (kantig, kippt schräg über eine tiefe Fläche; ersetzt dort den Schnabel) als Vorschau.
   - Offen, eigene Besprechung: Wüste fehlt „Esprit“; Baustelle wird „Stadt / City Skyline“ mit Elementen wie in Armins ursprünglichen Skyline-Screenshots.
 - [x] Mock-ups Welle + Steilwand mit Armin abgestimmt (06.12., mehrere Runden), umgesetzt in der Kopie:
-  - **Welle (Küste):** Form von Armins Vorlage abgemessen (`WTOP`/`WUND` in `magrathea-neu.js`, in Wellenhöhe H): langer Rücken, runder Kamm, Spitze waagrecht ohne Dorn, Unterseite bauchiges C (`DEEP` = weiter nach innen), läuft flach in den Boden. `surf()` legt die Flächen neu: Rückenfläche direkt am Fuß des Rückens, Kammfläche (nur ×2/×3, nie ×10) unter dem Kamm, vorn Platz zum Anfliegen (nie vom Bildrand).
+  - **Welle (Küste):** Form von Armins Vorlage abgemessen (`WTOP`/`WUND` in `magrathea-neu.js`, in Wellenhöhe H): langer Rücken, runder Kamm, Spitze waagrecht ohne Dorn, Unterseite bauchiges C (`DEEP` = weiter nach innen), läuft flach in den Boden. `surf()` legt die Flächen neu: Rückenfläche direkt am Fuß des Rückens, Kammfläche unter dem Kamm (veraltet „nie ×10“ → jetzt immer die höchste Fläche, siehe Belohnung unten), vorn Platz zum Anfliegen (nie vom Bildrand).
   - **Steilwand (Alpen, halbe-halbe):** `crag()` – oben Fläche, Deckel gerade/leicht wellig/rau, läuft spitz (ohne Knick) über die tiefe Fläche am Fuß. Level mit Wand = Rest sanft (keine Spitzen, weiche Hügel); ohne Wand = spitze Alpen wie gehabt. Schnabel nur ohne Wand.
 - [x] Armin testet Welle + Steilwand am Handy (06.12.: „sehr sehr gut, so drinnen lassen“)
 - [x] Stadt (statt Baustelle) mit Armin per Mock-up abgestimmt („gekauft“), umgesetzt in der Kopie – siehe B4
 - [ ] Armin testet Stadt am Handy
-- [ ] Offen, Rückfrage an Armin: Belohnung für schwere Flächen (unter Welle/Überhang/Kran höherer Faktor) – widerspricht „nie ×10 unter der Welle“
+- [x] Belohnung (Armin 06.12., ersetzt „nie ×10 unter der Welle“): das Schwere gehört unten rein – unter dem Wellenkamm und am Fuß der Steilwand liegt immer die höchste Fläche (ab Baustelle 3 ×10), beim Kran der MARKT ×10 unter dem Ausleger
 - [ ] Danach Wüste („Esprit“)
 - [ ] Freigabe: Kopie ins Original übernehmen, Kopie löschen
 

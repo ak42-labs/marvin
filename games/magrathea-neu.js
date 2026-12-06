@@ -68,9 +68,8 @@ const MagratheaNeu = (() => {   // KOPIE zum Testen des neuen Level-Designs (doc
     // Welle nach Armins Vorlage (abgemessen): u = Abstand hinter der Spitze, h = Höhe, beides in Wellenhöhe H
     const WTOP = [[1.41, 0], [1.16, .26], [.93, .56], [.70, .83], [.50, .96], [.35, 1], [.17, .96], [.05, .86], [-.01, .71]];   // Rücken + runder Kamm bis zur Spitze
     const WUND = [[.07, .72], [.22, .6], [.26, .43], [.25, .25], [.22, .1]], DEEP = 1.6, UP = .24, WU = 1.41 - UP;   // bauchige Unterseite (DEEP = Bauch nach innen); Fläche beginnt UP hinter der Spitze
-    function surf(A) {   // Küste: Flächen neu legen – Rückenfläche q am Fuß der Welle, Fläche p (×2/×3) unter dem Kamm, Rest daneben; vorn immer Platz zum Anfliegen
-        const P = s.pads, cs = P.filter(o => o.m === 2 || o.m === 3); if (!cs.length) return null;
-        const p = any(cs), q = any(P.filter(o => o !== p)), rest = P.filter(o => o !== p && o !== q), d = Math.random() < .5 ? 1 : -1, w = o => o.x2 - o.x1;
+    function surf(A) {   // Küste: Flächen neu legen – Rückenfläche q am Fuß der Welle, höchste Fläche p unter dem Kamm (Anreiz), Rest daneben; vorn immer Platz zum Anfliegen
+        const P = s.pads, p = P.reduce((a, b) => b.m > a.m ? b : a), q = any(P.filter(o => o !== p)), rest = P.filter(o => o !== p && o !== q), d = Math.random() < .5 ? 1 : -1, w = o => o.x2 - o.x1;
         const nb = Math.floor(Math.random() * (rest.length + (rest.length ? 0 : 1))), back = rest.slice(0, nb), front = rest.slice(nb);   // vorn mind. eine Fläche, falls es eine gibt
         const ow = rest.reduce((a, o) => a + w(o) + 8, 0), H = Math.min(rnd(64, 86), (A.W - 20 - ow - w(p) - w(q) - (front.length ? 0 : 12)) / WU); if (H < 46) return null;
         const L = d === 1 ? [...back, q, p, ...front] : [...front, p, q, ...back], gap = L.map((o, i) => i === 0 ? 10 : (o === p && L[i - 1] === q) || (o === q && L[i - 1] === p) ? WU * H : 8);
@@ -83,10 +82,11 @@ const MagratheaNeu = (() => {   // KOPIE zum Testen des neuen Level-Designs (doc
         const und = WUND.map(([u, h]) => [u * DEEP, h]), top = WTOP.map(m), o = [...smooth(top, 6), ...smooth([top.at(-1), ...und.map(m), m([UP, 0])], 6).slice(1)].slice(1, -1);
         return { p, q, d, pts: d === 1 ? o : o.reverse() };
     }
-    function crag(A) {   // Alpen: Steilwand – oben Fläche q, der Deckel läuft spitz über die tiefe Fläche p am Fuß
+    function crag(A) {   // Alpen: Steilwand – oben Fläche q, der Deckel läuft spitz über die tiefe Fläche p am Fuß (höchster Faktor)
         const P = s.pads, op = [];
         P.forEach((a, i) => { const b = P[i + 1]; if (!b || b.x1 - a.x2 < 4 || b.x1 - a.x2 > 45) return; if (b.x2 <= A.W - 16) op.push({ q: a, p: b, d: 1 }); if (a.x1 >= 16) op.push({ q: b, p: a, d: -1 }); });
-        if (!op.length) return null; const { p, q, d } = any(op);
+        const top = Math.max(...P.map(o => o.m)), ok = op.filter(o => o.p.m === top);   // am Fuß immer die höchste Fläche (Anreiz)
+        if (!ok.length) return null; const { p, q, d } = any(ok);
         p.y = Math.max(p.y, Math.round(rnd(262, 288))); q.y = Math.round(clamp(p.y - rnd(65, 100), PEAK + 12, p.y - 60)); s.feat.push('wand');
         const qe = d === 1 ? q.x2 : q.x1, pe = d === 1 ? p.x1 : p.x2, M = (p.x2 - p.x1) * rnd(.5, .8), T = pe + d * M, len = Math.abs(T - qe), D = p.y - q.y, j = () => rnd(-3, 3);
         const lid = any([[], [[.5, 0], [.65, 3], [.8, 1], [.92, 3]], [[.35, 2.5], [.7, 1]]]);   // Deckel: gerade, leicht wellig oder rau
