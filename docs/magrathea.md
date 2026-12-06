@@ -56,15 +56,18 @@ Versionsgeschichte im Detail: `docs/changelog.md` (alle Zeilen „Magrathea …�
 **Vorgehen:** Umsetzung in einer **Kopie** `games/magrathea-neu.html` + `games/magrathea-neu.js` (globaler Name `MagratheaNeu`), Test `node tests/magrathea-neu.test.js`. Nicht in `games/list.js`, nur per Direkt-Link `https://ak42-labs.github.io/marvin/games/magrathea-neu.html` (Zusatz `?w=BIERLAND` erzwingt eine Welt, `?n=3` startet bei Baustelle 3 – nur zum Testen). Kein Branch, weil Pages nur `main` ausliefert und Armin am Handy testen soll; das Original und sein geteilter Link bleiben unberührt. **Gibt Armin die Kopie frei:** Inhalt der Kopie ins Original übernehmen (Name wieder `Magrathea`, Testparameter dürfen bleiben), Kopie + Kopie-Test löschen, Changelog, `CLAUDE.md`.
 
 **Fortschritt (abhaken beim Bauen):**
-- [ ] B1 Kollision mit geschlossener Form
-- [ ] B2 Alpen + Norwegen
-- [ ] B3 Küste (Steilküste, große Welle) + Wüste (Dünen, Utah-Felsen)
-- [ ] B4 Baustelle = Skyline
-- [ ] B5 Bierland = Bierstadt
-- [ ] B6 Namen rutschen / Bierland nur ×n
-- [ ] Test, Handy-Prüfung, Link an Armin
+- [x] B1 Kollision mit geschlossener Form
+- [x] B2 Alpen + Norwegen
+- [x] B3 Küste (Steilküste, große Welle) + Wüste (Dünen, Utah-Felsen)
+- [x] B4 Baustelle = Skyline
+- [x] B5 Bierland = Bierstadt
+- [x] B6 Namen rutschen / Bierland nur ×n
+- [x] Test, Handy-Prüfung, Link an Armin (06.12.2026, alle Prüfungen grün)
+- [ ] Armin testet am Handy → Rückmeldungen hier eintragen
+- [ ] Freigabe: Kopie ins Original übernehmen, Kopie löschen
 
 ### B1. Kollision: geschlossene Form statt Höhenlinie
+Umsetzung: `terrain()` → `nature()` (Berge, Küste, Wüste) / `skyline()` / `beerland()`; `solidAt()`, `hit()`, `labelTop()`. `s.feat` listet besondere Elemente (welle, tafelberg, felsturm, felsnadel) für Tests. Test-Schnittstelle: `MagratheaNeu.level(n)`, `MagratheaNeu.hitAt(x, y, winkel)`.
 Bisher kannte das Spiel nur „Boden-Höhe bei x“ (`groundY`). Überhänge (Welle, Kletterfels, Weizenglas-Bauch, Tulpenstiel, Krug-Henkel, Tisch) brauchen echte Formen.
 *   Gelände = Liste geschlossener Formen `s.solids` (Punkt-in-Polygon, gerade/ungerade Strahl-Regel). Berge/Küste/Wüste/Stadt = eine Form (Linie + unten zu), Bierland = Bodenstreifen + je Gegenstand eine Form (+ Tischplatte, Tischbeine).
 *   Treffer = ein Kapsel-Punkt (Beine, Unterseite Mitte, Seiten, Kuppel) steckt in einer Form oder einem Landebalken, **oder** eine Formecke steckt in der Kapsel (fängt dünne Spitzen zwischen den Beinen).
