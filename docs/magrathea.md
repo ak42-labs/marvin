@@ -106,7 +106,7 @@ Bisher kannte das Spiel nur „Boden-Höhe bei x“ (`groundY`). Überhänge (We
 *   Welt `STADT`, Flächen BÜRO ×2, TURM ×3, DOM ×5, MARKT ×10. Code: `city()` in `magrathea-neu.js` (ersetzt `skyline()`).
 *   **Gebäude-Katalog** im Stil von Armins Clip-Art (Mittelzeile): Umriss hell, Fenster/Säulen gedimmt (Deko, durchfliegbar). Unter Beschriftungen keine Fenster.
 *   **Zuordnung:** ×10 MARKT (Fläche auf dem Schild), ×5 DOM oder TANK (Wassertank frei stehend oder auf einem Dach; Bürohaus mit Tank = halb so hoch wie Hochhaus), ×3 BRÜCKE/BÜRO/TURM, ×2 BÜRO/TURM (nach Breite). Kessel 22 px hoch (Beschriftung passt), Säule kurz. Deko-Gebäude ohne Fläche (Halle, Theater, Nadel) füllen auf.
-*   **Kran** (statt Statue, ~halbe Levels): waagrechter Ausleger als eigene feste Form. Entweder Fläche KRAN auf dem Ausleger-Ende (übernimmt ×5) oder Ausleger über dem MARKT ×10 → drunter einfliegen. Einflugschneise unter dem Ausleger immer ≥ 45 px.
+*   **Kran** (statt Statue, ~halbe Levels): waagrechter Ausleger als eigene feste Form. Entweder Fläche KRAN auf dem Ausleger-Ende (übernimmt ×5) oder Ausleger über dem MARKT ×10 → drunter einfliegen. Einflugschneise unter dem Ausleger immer ≥ 45 px. Ausleger über dem MARKT: die offene Seite (Ausleger-Ende) liegt nie am Bildrand, der Nachbar dort wird ebenfalls niedriger (Einflug frei, Handy-Test 06.12.).
 *   Brücke: Bogen = Deko, Fläche auf der Fahrbahn. Zu breit → Hochhaus statt Brücke.
 
 ### B5. Bierland = Bierstadt (abgehakt, Mock-up `bier-land` gezeigt)

@@ -190,6 +190,7 @@ const MagratheaNeu = (() => {   // KOPIE zum Testen des neuen Level-Designs (doc
         if (crane === 'cover') { const u = units.find(u => u[0].t === 'laden'), k = size({ t: 'kran' }); if (Math.random() < .5) u.unshift(k); else u.push(k); }   // Kran direkt neben dem MARKT
         for (let tries = 0; tries < 40; tries++) { const b = size({ t: any(['halle', 'theater', 'nadel', 'hochhaus', 'buero', 'buero']) }); if (sum() + units.slice(items.length).reduce((a, u) => a + u[0].w + 3, 0) + b.w + 3 <= 178) units.push([b]); }
         units.sort(() => Math.random() - .5);
+        if (crane === 'cover') { const i = units.findIndex(u => u.some(b => b.t === 'laden')), j = units[i][0].t === 'kran' ? (i === units.length - 1 ? i - 1 : i) : (i === 0 ? 1 : i); [units[i], units[j]] = [units[j], units[i]]; }   // offene Seite des Auslegers nie am Bildrand
         const all = units.flat(), spare = A.W - all.reduce((a, b) => a + b.w, 0), gp = all.map(() => .5 + Math.random()), gs = gp.reduce((a, b) => a + b, 0) + 1;
         let x = spare * .5 / gs; all.forEach((b, i) => { b.x = Math.round(x); x += b.w + spare * gp[i] / gs; });
         const kr = all.find(b => b.t === 'kran');
@@ -197,7 +198,8 @@ const MagratheaNeu = (() => {   // KOPIE zum Testen des neuen Level-Designs (doc
             const i = all.indexOf(kr), c = kr.x + 5, mk = all.find(b => b.t === 'laden');
             if (crane === 'cover') { kr.d = all[i + 1] === mk ? 1 : -1; kr.L = kr.d === 1 ? mk.x + mk.w + 4 - c : c - mk.x + 4; }
             else { kr.L = kr.pw + Math.round(rnd(16, 26)); kr.d = c + kr.L > A.W - 2 ? -1 : c - kr.L < 2 ? 1 : Math.random() < .5 ? 1 : -1; }
-            const a = Math.min(c - kr.d * 20, c + kr.d * kr.L), z = Math.max(c - kr.d * 20, c + kr.d * kr.L), under = all.filter(b => b !== kr && b.x < z && b.x + b.w > a);
+            const e = c + kr.d * (kr.L + (crane === 'cover' ? 24 : 0)), a = Math.min(c - kr.d * 20, e), z = Math.max(c - kr.d * 20, e),   // über dem MARKT: auch der Nachbar vor dem Ausleger-Ende niedrig (Einflug frei)
+                 under = all.filter(b => b !== kr && b.x < z && b.x + b.w > a);
             kr.jy = Math.max(PEAK + 12, G - Math.max(0, ...under.map(tall)) - Math.round(rnd(45, 58)));
             under.forEach(b => { const over = tall(b) - (G - kr.jy - 45); if (over > 0) b.h = Math.max(16, b.h - over); });   // zu hohe Nachbarn werden niedriger
             s.feat.push(crane === 'cover' ? 'kran-drunter' : 'kran');
