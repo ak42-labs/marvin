@@ -64,14 +64,41 @@ const MagratheaNeu = (() => {   // KOPIE zum Testen des neuen Level-Designs (doc
         s.solids.forEach(o => { o.x1 = Math.min(...o.p.map(p => p.x)); o.x2 = Math.max(...o.p.map(p => p.x)); o.y1 = Math.min(...o.p.map(p => p.y)); o.y2 = Math.max(...o.p.map(p => p.y)); });
         s.stars = Array.from({ length: 40 }, () => ({ x: Math.random() * A.W, y: 36 + Math.random() * 150, b: Math.random() }));
     }
+    // Welle nach Armins Vorlage (abgemessen): u = Abstand hinter der Spitze, h = Höhe, beides in Wellenhöhe H
+    const WTOP = [[1.41, 0], [1.16, .26], [.93, .56], [.70, .83], [.50, .96], [.35, 1], [.17, .96], [.05, .86], [-.01, .71]];   // Rücken + runder Kamm bis zur Spitze
+    const WUND = [[.07, .72], [.22, .6], [.26, .43], [.25, .25], [.22, .1]], DEEP = 1.6, UP = .24, WU = 1.41 - UP;   // bauchige Unterseite (DEEP = Bauch nach innen); Fläche beginnt UP hinter der Spitze
+    function surf(A) {   // Küste: Flächen neu legen – Rückenfläche q am Fuß der Welle, Fläche p (×2/×3) unter dem Kamm, Rest daneben; vorn immer Platz zum Anfliegen
+        const P = s.pads, cs = P.filter(o => o.m === 2 || o.m === 3); if (!cs.length) return null;
+        const p = any(cs), q = any(P.filter(o => o !== p)), rest = P.filter(o => o !== p && o !== q), d = Math.random() < .5 ? 1 : -1, w = o => o.x2 - o.x1;
+        const nb = Math.floor(Math.random() * (rest.length + (rest.length ? 0 : 1))), back = rest.slice(0, nb), front = rest.slice(nb);   // vorn mind. eine Fläche, falls es eine gibt
+        const ow = rest.reduce((a, o) => a + w(o) + 8, 0), H = Math.min(rnd(64, 86), (A.W - 20 - ow - w(p) - w(q) - (front.length ? 0 : 12)) / WU); if (H < 46) return null;
+        const L = d === 1 ? [...back, q, p, ...front] : [...front, p, q, ...back], gap = L.map((o, i) => i === 0 ? 10 : (o === p && L[i - 1] === q) || (o === q && L[i - 1] === p) ? WU * H : 8);
+        gap.push(10); if (!front.length) gap[L.indexOf(p) + (d === 1 ? 1 : 0)] += 12;   // vor der Kammfläche Platz zum Anfliegen (Bildrand)
+        const slack = A.W - gap.reduce((a, b) => a + b, 0) - L.reduce((a, o) => a + w(o), 0), wt = gap.map(() => Math.random()), sw = wt.reduce((a, b) => a + b, 0);
+        let x = 0; const y0 = Math.round(rnd(276, 288));
+        L.forEach((o, i) => { const pair = i > 0 && [p, q].includes(o) && [p, q].includes(L[i - 1]), ww = w(o); x += gap[i] + (pair ? 0 : slack * wt[i] / sw); o.x1 = Math.round(x); o.x2 = o.x1 + ww; x = o.x2; });   // zwischen Rücken- und Kammfläche genau die Welle
+        p.y = q.y = y0; P.sort((a, b) => a.x1 - b.x1); s.feat.push('welle');
+        const X = d === 1 ? p.x1 + UP * H : p.x2 - UP * H, m = ([u, h]) => ({ x: X - d * u * H, y: y0 - h * H });
+        const und = WUND.map(([u, h]) => [u * DEEP, h]), top = WTOP.map(m), o = [...smooth(top, 6), ...smooth([top.at(-1), ...und.map(m), m([UP, 0])], 6).slice(1)].slice(1, -1);
+        return { p, q, d, pts: d === 1 ? o : o.reverse() };
+    }
+    function crag(A) {   // Alpen: Steilwand – oben Fläche q, der Deckel läuft spitz über die tiefe Fläche p am Fuß
+        const P = s.pads, op = [];
+        P.forEach((a, i) => { const b = P[i + 1]; if (!b || b.x1 - a.x2 < 4 || b.x1 - a.x2 > 45) return; if (b.x2 <= A.W - 16) op.push({ q: a, p: b, d: 1 }); if (a.x1 >= 16) op.push({ q: b, p: a, d: -1 }); });
+        if (!op.length) return null; const { p, q, d } = any(op);
+        p.y = Math.max(p.y, Math.round(rnd(262, 288))); q.y = Math.round(clamp(p.y - rnd(65, 100), PEAK + 12, p.y - 60)); s.feat.push('wand');
+        const qe = d === 1 ? q.x2 : q.x1, pe = d === 1 ? p.x1 : p.x2, M = (p.x2 - p.x1) * rnd(.5, .8), T = pe + d * M, len = Math.abs(T - qe), D = p.y - q.y, j = () => rnd(-3, 3);
+        const lid = any([[], [[.5, 0], [.65, 3], [.8, 1], [.92, 3]], [[.35, 2.5], [.7, 1]]]);   // Deckel: gerade, leicht wellig oder rau
+        const o = [...lid.map(([t, v]) => ({ x: qe + d * t * len, y: q.y + v })), { x: T, y: q.y },   // Spitze ohne Knick
+            { x: T - d * M * .4, y: q.y + D * .35 + j() }, { x: T - d * M * .55, y: q.y + D * .55 }, { x: pe + d * M * .15, y: q.y + D * .78 + j() }, { x: pe - d * 2, y: p.y - 7 }];
+        return { p, q, d, pts: d === 1 ? o : o.reverse() };
+    }
     function nature(A, n) {   // Berge (Alpen, Norwegen) und weich (Küste, Wüste): Stützpunkte (Flächen + je Lücke Buckel/Mulde), dann je Welt verbinden
         const W0 = s.world.name, mount = W0 === 'ALPEN' || W0 === 'NORWEGEN', dune = W0 === 'WÜSTE', coast = W0 === 'KÜSTE', grow = 1 + Math.min(n, 7) * .04;   // Berge je Baustelle etwas schroffer
         const thrill = W0 === 'NORWEGEN' ? s.pads.find(p => p.name === 'FJORD') : mount ? s.pads.reduce((a, b) => b.m > a.m ? b : a) : null;
         const room = p => { const i = s.pads.indexOf(p); return [p.x1 - (i ? s.pads[i - 1].x2 + 6 : 0), (s.pads[i + 1] ? s.pads[i + 1].x1 - 6 : A.W) - p.x2]; };
-        let wave = null;   // Küste: große Welle ab Baustelle 2 manchmal, Fläche am Fuß unter dem Kamm
-        if ((coast && n >= 1 && Math.random() < .8) || (W0 === 'ALPEN' && Math.random() < .75)) {   // Welle (Küste) bzw. Kletterwand (Alpen) nur, wo die offene Seite frei ist (nicht über den Bildrand anfliegen müssen)
-            const opts = []; s.pads.forEach(p => { const [rl, rr] = room(p); if (rl >= 30 && rr >= 14 && p.x2 <= A.W - 16) opts.push({ p, d: 1, ww: Math.min(48, rl - 2) }); if (rr >= 30 && rl >= 14 && p.x1 >= 16) opts.push({ p, d: -1, ww: Math.min(48, rr - 2) }); });
-            if (opts.length) { wave = any(opts); wave.p.y = Math.max(wave.p.y, Math.round(rnd(268, 288))); } }
+        const wave = coast && n >= 1 && Math.random() < .8 ? surf(A) : W0 === 'ALPEN' && Math.random() < .5 ? crag(A) : null;   // Küste: Welle, Alpen: Steilwand (dann Rest sanft)
+        const calm = mount && wave, WL = wave && (wave.d === 1 ? wave.q : wave.p), WR = wave && (wave.d === 1 ? wave.p : wave.q);   // links/rechts der Welle bzw. Wand
         const mesa = dune && Math.random() < .7 ? any(s.pads.filter(p => (p.y < 215 || HIGH[W0][s.world.pads.indexOf(p.name)] === 'o') && Math.min(...room(p)) >= 22)) : null;   // Wüste: Tafelberg trägt die obere Fläche
         let rocks = mesa ? 1 : 0;
         const sides = [s.pads[0].x1 > 26 && s.pads[0].y >= 236 ? 1 : 0, s.pads.at(-1).x2 < A.W - 26 && s.pads.at(-1).y >= 236 ? -1 : 0].filter(Boolean), kn = [], cliff = coast && !wave && sides.length ? any(sides) : 0;   // Küste: Steilküste links oder rechts, wo Platz ist (nicht mit Welle)
@@ -95,46 +122,30 @@ const MagratheaNeu = (() => {   // KOPIE zum Testen des neuen Level-Designs (doc
             for (let i = 1; i <= cnt; i++) {
                 const hump = !(coast && cliff && (ax < 20 || bx > A.W - 20)) && (mount ? (cnt === 1 || i === 1 || Math.random() < .3) : (i + (a > 250 ? 1 : 0)) % 2 === 1);   // neben der Steilküste nur Mulden (sonst kreuzt die Linie)
                 const f = dune ? (cnt === 1 ? rnd(.6, .75) : i === 1 ? rnd(.3, .45) : rnd(.75, .85)) : (i - .5 + rnd(-.15, .15)) / cnt;
-                const yy = hump ? hi - (mount ? rnd(30, 95) * grow : dune ? rnd(12, 26) : rnd(14, 34)) : lo + (mount ? rnd(10, 30) : coast ? rnd(16, 30) : rnd(10, 24));
+                const yy = hump ? hi - (calm ? rnd(8, 25) : mount ? rnd(30, 95) * grow : dune ? rnd(12, 26) : rnd(14, 34)) : lo + (mount ? rnd(10, 30) : coast ? rnd(16, 30) : rnd(10, 24));
                 kn.push({ x: ax + gap * f, y: clamp(yy, PEAK, coast ? 298 : LOW), hump });
             }
         };
-        const waveAt = (p, d, ww) => {   // Welle: Rücken steigt an, Kamm rollt über die Fläche, darunter hohl; d = 1: Welle links, Kamm nach rechts
-            const H = Math.min(rnd(62, 92), p.y - PEAK - 2), L = Math.max(8, (p.x2 - p.x1) * rnd(.4, .65)), X = d === 1 ? p.x1 : p.x2;
-            const C = Math.min(ww * .7, H * .4), S = L + C, x = t => -C + S * t;   // Kamm reicht von hinten (−C) bis über die Fläche (L)
-            const back = [[-ww, 6], [-ww * .7, -H * .15], [-C - 2, -H * .55], [x(.15), -H * .9], [x(.4), -H]];   // Rücken: flach, oben steil
-            const lip = [[x(.7), -H * .96], [x(.92), -H * .84], [L, -H * .68], [L - 1.5, -H * .56]];   // Kamm rollt nach vorn, Spitze hängt nach unten
-            const tube = [[L - 5, -H * .64], [x(.7), -H * .76], [x(.45), -H * .77], [x(.25), -H * .68], [-C * .3, -H * .38], [-1, -H * .12], [0, 0]];   // hohl: Unterseite der Lippe, Wand fällt zur Fläche
-            if (mount) {   // Alpen: Kletterwand, kantig, Gipfel lehnt über die Fläche
-                const j = () => rnd(-3, 3), M = Math.max(L, (p.x2 - p.x1) * rnd(.6, .9)), K = [[-ww, 4], [-ww * .8, -H * .3 + j()], [-ww * .65, -H * .5], [-ww * .5, -H * .75 + j()], [-ww * .3, -H],
-                    [M * .3, -H + 7 + j() / 2], [M + 2, -H + 11], [M - 1, -H + 16], [M * .6, -H * .72], [M * .35, -H * .5 + j() / 2], [M * .15, -H * .28], [-1, -6], [0, 0]];   // Wand kippt schräg über die Fläche
-                const o = K.map(([dx, dy]) => ({ x: X + d * dx, y: p.y + dy })).slice(0, -1); fix(d === 1 ? o : o.reverse()); return; }
-            const o = smooth([...back, ...lip, ...tube].map(([dx, dy]) => ({ x: X + d * dx, y: p.y + dy })), 4).slice(0, -1);
-            fix(d === 1 ? o : o.reverse());
-        };
         s.pads.forEach(p => {
-            const th = p === thrill, wall = () => clamp(p.y > 225 ? p.y - rnd(50, 85) : p.y + rnd(50, 80), PEAK, LOW), sh = () => p.y + rnd(3, 9);
-            const wv = wave && wave.p === p ? wave : null, ms = p === mesa;
+            const th = p === thrill && !calm, wall = () => clamp(p.y > 225 ? p.y - rnd(50, 85) : p.y + rnd(50, 80), PEAK, LOW), sh = () => p.y + rnd(3, 9);
+            const ms = p === mesa;
             const e = rnd(3, 7), base = Math.min(288, p.y + rnd(45, 75)), mh = base - p.y;   // Tafelberg: Gipfel etwas breiter als die Fläche, steile Wände, Schuttkegel
-            const left = wv && wv.d === 1 ? p.x1 - wv.ww : ms ? p.x1 - e - 14 : p.x1 - 3;
-            mid(py, ax, wv && wv.d === 1 ? p.y : ms ? p.y + 50 : p.y, left);
-            const high = p.y < 225, spL = Math.random() < .5, side = l => high && l === spL ? Math.max(PEAK, p.y - rnd(24, 46)) : th ? wall() : sh();   // hohe Fläche = Plateau neben einer Spitze
+            if (p === WR) fix(wave.pts); else mid(py, ax, ms ? p.y + 50 : p.y, ms ? p.x1 - e - 14 : p.x1 - 3);   // Welle/Wand verbindet ihre zwei Flächen direkt
+            const high = p.y < 225 && !calm, spL = Math.random() < .5, side = l => high && l === spL ? Math.max(PEAK, p.y - rnd(24, 46)) : th ? wall() : sh();   // hohe Fläche = Plateau neben einer Spitze
             const mesaSide = d => { const x = d === 1 ? p.x1 - e : p.x2 + e, o = [[-14, base], [-10, base - mh * .1], [-6, base - mh * .24], [-2.5, base - mh * .38], [-1, p.y + mh * .12], [0, p.y]].map(([dx, y]) => ({ x: x + dx * d, y }));
                 fix(d === 1 ? o : o.reverse()); };
-            if (wv) s.feat.push(mount ? 'wand' : 'welle'); if (ms) s.feat.push('tafelberg');
-            if (wv && wv.d === 1) waveAt(p, 1, wv.ww);
+            if (ms) s.feat.push('tafelberg');
             if (ms) mesaSide(1);
-            if (mount && !(wv && wv.d === 1)) kn.push({ x: p.x1 - (high && spL ? 5 : th ? 2.5 : 3), y: side(true) });
+            if (mount && p !== WR) kn.push({ x: p.x1 - (high && spL ? 5 : th ? 2.5 : 3), y: side(true) });
             kn.push({ x: p.x1, y: p.y, pad: 1 }, { x: p.x2, y: p.y, pad: 1 });
-            if (mount && !(wv && wv.d === -1)) kn.push({ x: p.x2 + (high && !spL ? 5 : th ? 2.5 : 3), y: side(false) });
+            if (mount && p !== WL) kn.push({ x: p.x2 + (high && !spL ? 5 : th ? 2.5 : 3), y: side(false) });
             if (ms) mesaSide(-1);
-            if (wv && wv.d === -1) waveAt(p, -1, wv.ww);
             py = kn.at(-1).y; ax = kn.at(-1).x + 6;
         });
         const ey = mount ? rnd(220, 290) : cliff === -1 ? plateau(s.pads.at(-1)) : coast ? rnd(282, 294) : rnd(220, 280);
         if (cliff === -1) { mid(py, ax, ey, A.W - 14); kn.push({ x: A.W - rnd(10, 16), y: ey, lip: -1 }); } else mid(py, ax, ey, A.W);
         kn.push({ x: A.W, y: ey });
-        const alp = W0 === 'ALPEN', rough = alp ? 7 : W0 === 'NORWEGEN' ? 4 : 0, pts = [];
+        const alp = W0 === 'ALPEN', rough = calm ? 3 : alp ? 7 : W0 === 'NORWEGEN' ? 4 : 0, pts = [];
         const hs = kn.filter(k => k.hump && k.x > 12 && k.x < A.W - 12);   // Überhang: Alpen fast immer einer, Norwegen/Küste manchmal
         if (hs.length && !wave && Math.random() < (alp ? .85 : coast ? .4 : W0 === 'NORWEGEN' ? .35 : 0)) any(hs).ov = Math.random() < .5 ? 1 : -1;
         for (let i = 0; i < kn.length - 1; i++) {   // verbinden: Berge = Grundform + feine Rauheit, weich = Kosinus, Düne = flach rauf, steil runter
@@ -145,7 +156,7 @@ const MagratheaNeu = (() => {   // KOPIE zum Testen des neuen Level-Designs (doc
             const d = b.x - a.x; if (d < 4) { if (tail) pts.push(b, ...tail); continue; }
             const n2 = Math.max(1, Math.round(d / (mount ? rnd(4, 6) : 2)));
             for (let j = 1; j < n2; j++) {
-                const t = j / n2; let e = alp ? t : (1 - Math.cos(Math.PI * t)) / 2;
+                const t = j / n2; let e = alp && !calm ? t : (1 - Math.cos(Math.PI * t)) / 2;
                 if (dune && b.y > a.y) e = 1 - (1 - t) * (1 - t);   // Lee-Seite: vom Kamm steiler runter
                 if (kn[i].lip === 1) e = 1 - (1 - t) ** 3; if (kn[i + 1].lip === -1) e = t ** 3;   // Steilküste wie eine Welle: oben fast senkrecht, unten ausgehöhlt
                 pts.push({ x: a.x + d * t, y: clamp(a.y + (b.y - a.y) * e + (rough ? (Math.random() - .5) * 2 * rough * Math.sin(Math.PI * t) : 0), PEAK, LOW) });

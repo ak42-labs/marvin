@@ -68,7 +68,11 @@ Versionsgeschichte im Detail: `docs/changelog.md` (alle Zeilen „Magrathea …�
   - Küste: Welle höher, nie am Bildrand (behoben); Wellenform war „erwürgter Truthahn“ → neue Form (Kamm rollt über, Spitze hängt, darunter hohl) als Vorschau.
   - Alpen: Kletterwand (kantig, kippt schräg über eine tiefe Fläche; ersetzt dort den Schnabel) als Vorschau.
   - Offen, eigene Besprechung: Wüste fehlt „Esprit“; Baustelle wird „Stadt / City Skyline“ mit Elementen wie in Armins ursprünglichen Skyline-Screenshots.
-- [ ] Armin bestätigt neue Welle + Kletterwand am Handy
+- [x] Mock-ups Welle + Steilwand mit Armin abgestimmt (06.12., mehrere Runden), umgesetzt in der Kopie:
+  - **Welle (Küste):** Form von Armins Vorlage abgemessen (`WTOP`/`WUND` in `magrathea-neu.js`, in Wellenhöhe H): langer Rücken, runder Kamm, Spitze waagrecht ohne Dorn, Unterseite bauchiges C (`DEEP` = weiter nach innen), läuft flach in den Boden. `surf()` legt die Flächen neu: Rückenfläche direkt am Fuß des Rückens, Kammfläche (nur ×2/×3, nie ×10) unter dem Kamm, vorn Platz zum Anfliegen (nie vom Bildrand).
+  - **Steilwand (Alpen, halbe-halbe):** `crag()` – oben Fläche, Deckel gerade/leicht wellig/rau, läuft spitz (ohne Knick) über die tiefe Fläche am Fuß. Level mit Wand = Rest sanft (keine Spitzen, weiche Hügel); ohne Wand = spitze Alpen wie gehabt. Schnabel nur ohne Wand.
+- [ ] Armin testet Welle + Steilwand am Handy
+- [ ] Danach eigene Runde: Stadt / City Skyline (statt Baustelle), dann Wüste („Esprit“)
 - [ ] Freigabe: Kopie ins Original übernehmen, Kopie löschen
 
 ### B1. Kollision: geschlossene Form statt Höhenlinie
