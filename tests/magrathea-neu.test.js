@@ -137,7 +137,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript' };
 
 
     // Neues Level-Design: geschlossene Formen, jede Fläche landbar, Überhänge, Kontakt an der Seite = Absturz
-    for (const w of ['ALPEN', 'NORWEGEN', 'KÜSTE', 'WÜSTE', 'BAUSTELLE', 'BIERLAND']) {
+    for (const w of ['ALPEN', 'NORWEGEN', 'KÜSTE', 'WÜSTE', 'STADT', 'BIERLAND']) {
         await page.goto(ORIGIN + 'games/magrathea-neu.html?ton=0&w=' + encodeURIComponent(w)); await wait(250);
         const r = await page.evaluate(() => { const M = MagratheaNeu, bad = [], feat = {}; let top = 0;
             for (let i = 0; i < 120; i++) { const n = i % 8; M.level(n); const s = M.debug();

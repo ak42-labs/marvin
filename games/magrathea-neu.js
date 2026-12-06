@@ -10,7 +10,7 @@ const MagratheaNeu = (() => {   // KOPIE zum Testen des neuen Level-Designs (doc
     const WORLDS = [   // Themenwelten: pro Baustelle eine, Namen der Flächen ×2 / ×3 / ×5 / ×10 (Baustelle 1 immer Norwegen, dann zufällig ohne Wiederholung)
         { name: 'NORWEGEN', pads: ['WALD', 'FELS', 'FJORD', 'SAUNA'] }, { name: 'KÜSTE', pads: ['STRAND', 'BUCHT', 'RIFF', 'MARINA'] },
         { name: 'WÜSTE', pads: ['SAND', 'DÜNE', 'PALME', 'OASE'] }, { name: 'BIERLAND', pads: ['SCHAUM', 'HOPFEN', 'FASS', 'WIESN'] },
-        { name: 'BAUSTELLE', pads: ['KIES', 'BETON', 'KRAN', 'POOL'] }, { name: 'ALPEN', pads: ['TAL', 'ALM', 'BERG', 'KITZ'] }];
+        { name: 'STADT', pads: ['BÜRO', 'TURM', 'DOM', 'MARKT'] }, { name: 'ALPEN', pads: ['TAL', 'ALM', 'BERG', 'KITZ'] }];
     const DEG = Math.PI / 180, DIFF = {   // Tank; sanft (volle Punkte) bzw. hart (halbe Punkte) bis: Fallen, Seitwärts, Schräglage
         leicht: { tank: 999, soft: { vy: 18, vx: 10, ang: 15 * DEG }, hard: { vy: 28, vx: 15, ang: 22 * DEG } },
         normal: { tank: 850, soft: { vy: 15, vx: 8, ang: 12 * DEG }, hard: { vy: 22, vx: 12, ang: 18 * DEG } },
@@ -43,7 +43,7 @@ const MagratheaNeu = (() => {   // KOPIE zum Testen des neuen Level-Designs (doc
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
     let lastMsg; const pick = a => { let m; do m = a[Math.floor(Math.random() * a.length)]; while (m === lastMsg); return lastMsg = m; };   // nie zweimal derselbe Spruch hintereinander
     // ---- Gelände (Level-Design 06.12.2026, docs/magrathea.md Teil B): geschlossene Formen statt Höhenlinie ----
-    const HIGH = { NORWEGEN: '-ou-', 'KÜSTE': 'um-u', 'WÜSTE': '-o-u', BAUSTELLE: 'u-o-', ALPEN: 'umo-' };   // Höhe je Fläche ×2 ×3 ×5 ×10: o oben, m Mitte, u unten, - egal
+    const HIGH = { NORWEGEN: '-ou-', 'KÜSTE': 'um-u', 'WÜSTE': '-o-u', ALPEN: 'umo-' };   // Höhe je Fläche ×2 ×3 ×5 ×10: o oben, m Mitte, u unten, - egal
     const BANDS = { o: [174, 200], m: [214, 242], u: [258, 290], '-': [180, 288] };
     const Q = new URLSearchParams(location.search), FORCE = Q.get('w'), START = Math.max(0, (+Q.get('n') || 1) - 1);   // nur zum Testen: ?w=WELT, ?n=Baustelle
     const rnd = (a, b) => a + Math.random() * (b - a), any = a => a[Math.floor(Math.random() * a.length)];
@@ -54,11 +54,12 @@ const MagratheaNeu = (() => {   // KOPIE zum Testen des neuen Level-Designs (doc
         const k = n >= 2 ? 4 : 3, W0 = s.world.name;
         s.solids = []; s.deco = []; s.feat = [];   // feat: besondere Elemente (Test/Vorschau)
         if (W0 === 'BIERLAND') beerland(A, ws.slice(0, k));
+        else if (W0 === 'STADT') city(A, ws.slice(0, k));
         else {
             const seg = A.W / k, reg = [...Array(k).keys()].sort(() => Math.random() - .5);
             s.pads = PADS.slice(0, k).map((m, i) => { const w = ws[i], x1 = Math.round(reg[i] * seg + 4 + Math.random() * (seg - 8 - w));
                 return { m, name: s.world.pads[i], x1, x2: x1 + w, y: Math.min(W0 === 'KÜSTE' ? 279 : LOW, Math.round(rnd(...BANDS[HIGH[W0][i]]))) }; }).sort((a, b) => a.x1 - b.x1);
-            const pts = W0 === 'BAUSTELLE' ? skyline(A) : nature(A, n);
+            const pts = nature(A, n);
             s.solids.push({ p: [{ x: -10, y: pts[0].y }, ...pts, { x: A.W + 10, y: pts.at(-1).y }, { x: A.W + 10, y: A.H + 10 }, { x: -10, y: A.H + 10 }], line: pts });
         }
         s.solids.forEach(o => { o.x1 = Math.min(...o.p.map(p => p.x)); o.x2 = Math.max(...o.p.map(p => p.x)); o.y1 = Math.min(...o.p.map(p => p.y)); o.y2 = Math.max(...o.p.map(p => p.y)); });
@@ -166,56 +167,80 @@ const MagratheaNeu = (() => {   // KOPIE zum Testen des neuen Level-Designs (doc
         pts.push(kn.at(-1));
         return pts.map(p => ({ x: p.x, y: p.y }));
     }
-    function skyline(A) {   // Baustelle = Skyline: Häuser direkt aneinander (Linie läuft von Dach zu Dach) oder echte Schlucht ≥ 14 px; KIES (und manchmal BETON) unten in der Schlucht
-        const pts = [], P = (x, y) => pts.push({ x, y: Math.round(y * 2) / 2 });
-        const arc = (cx, cy, rx, ry, a0, a1, k = 10) => { for (let i = 0; i <= k; i++) { const a = a0 + (a1 - a0) * i / k; P(cx + rx * Math.cos(a), cy + ry * Math.sin(a)); } };
-        const B = [];   // Bauteile von links nach rechts: { x0, x1, T (Dach) | floor (Schlucht), kind, pad }
-        let prevCan = null;
-        s.pads.forEach(p => {   // Plätze für die Flächen
-            const can = (p.name === 'KIES' || (p.name === 'BETON' && Math.random() < .5)) && !(prevCan && p.x1 - prevCan.x2 < 30);
-            if (can) { if (p.y < 258) p.y = Math.round(rnd(262, 290)); const m = Math.round(rnd(1, 4)); B.push({ x0: p.x1 - m, x1: p.x2 + m, floor: p.y, pad: p }); prevCan = p; return; }
-            const tw = p.y < 230 && Math.random() < .8 ? Math.round(rnd(8, 12)) : 0, tl = Math.random() < .5;   // hohes Dach: Turm daneben
-            B.push({ x0: p.x1 - rnd(2, 7) - (tw && tl ? tw : 0), x1: p.x2 + rnd(2, 7) + (tw && !tl ? tw : 0), T: p.y, kind: tw ? (tl ? 'towL' : 'towR') : 'flat', tw, pad: p });
+    function city(A, pw) {   // Stadt (docs/magrathea.md B4): Gebäude-Katalog nebeneinander, Umriss = Skyline-Linie, Fenster/Säulen/Brückenbogen = Zierde (gedimmt), Kran-Ausleger = eigenes Hindernis
+        const G = 300, R = Math.PI, M = PADS.slice(0, pw.length), pts = [{ x: 0, y: G }], P = (x, y) => pts.push({ x, y }), D = l => s.deco.push(l.map(([x, y]) => ({ x, y })));
+        const rect = (x, y, w, h) => D([[x, y], [x + w, y], [x + w, y + h], [x, y + h], [x, y]]);
+        const arch = (cx, yb, w, h) => { const p = [[cx - w / 2, yb], [cx - w / 2, yb - h + w / 2]]; for (let i = 0; i <= 6; i++) { const a = R + R * i / 6; p.push([cx + w / 2 * Math.cos(a), yb - h + w / 2 + w / 2 * Math.sin(a)]); } p.push([cx + w / 2, yb]); D(p); };
+        const NAME = { buero: 'BÜRO', hochhaus: 'TURM', laden: 'MARKT', kirche: 'DOM', tank: 'TANK', buerotank: 'TANK', bruecke: 'BRÜCKE', kran: 'KRAN' };
+        const KIND = { 10: ['laden'], 5: ['kirche', 'tank', 'buerotank'], 3: ['bruecke', 'buero', 'hochhaus'], 2: ['buero', 'hochhaus'] };   // was trägt welche Fläche (MARKT klein = ×10, Brücke ×3)
+        const TK = 22, TS = 6;   // Wassertank: Kessel (Beschriftung passt hinein), kurzer Schaft
+        const size = b => { const p = b.pw || 0, r = (a, c) => Math.round(rnd(a, c));   // Breite folgt der Fläche, Höhe zufällig
+            const S = { buero: [p ? p + 4 : r(16, 28), r(50, 115)], hochhaus: [p ? p + 4 : r(14, 24), r(80, 128)], laden: [p ? Math.round((p + 2) / .44) : r(24, 32), r(24, 34)],
+                kirche: [Math.round((p + 4) / .52), r(70, 100)], tank: [p + 6, r(55, 72)], buerotank: [p + 6 + r(8, 14), r(36, 64)], bruecke: [Math.round(p * 2.2), r(26, 34)], kran: [10, 0],
+                halle: [r(20, 28), r(36, 48)], theater: [r(22, 30), r(44, 60)], nadel: [r(18, 24), r(100, 136)] }[b.t];
+            b.w = S[0]; b.h = S[1]; return b; };
+        const tall = b => b.t === 'buerotank' ? b.h + TK + TS : b.t === 'laden' ? b.h + 6 : b.h;   // ganze Höhe über dem Boden
+        const crane = Math.random() < .5 ? (M.includes(10) && Math.random() < .5 ? 'cover' : 'pad') : null;   // Kran: Fläche auf dem Ausleger oder Ausleger über dem MARKT (×10 als Belohnung)
+        const used = new Set(), items = M.map((m, i) => { const t = crane === 'pad' && m === 5 ? 'kran' : any(KIND[m].filter(t => !used.has(t))); used.add(t); return size({ t, m, pw: pw[i] }); });
+        const sum = () => items.reduce((a, b) => a + b.w + 3, 0) + (crane === 'cover' ? 13 : 0);
+        items.forEach(b => { if (b.t === 'bruecke' && sum() > 172) Object.assign(b, size({ t: 'hochhaus', m: b.m, pw: b.pw })); });   // zu breit: Turm statt Brücke
+        const units = items.map(b => [b]);
+        if (crane === 'cover') { const u = units.find(u => u[0].t === 'laden'), k = size({ t: 'kran' }); if (Math.random() < .5) u.unshift(k); else u.push(k); }   // Kran direkt neben dem MARKT
+        for (let tries = 0; tries < 40; tries++) { const b = size({ t: any(['halle', 'theater', 'nadel', 'hochhaus', 'buero', 'buero']) }); if (sum() + units.slice(items.length).reduce((a, u) => a + u[0].w + 3, 0) + b.w + 3 <= 178) units.push([b]); }
+        units.sort(() => Math.random() - .5);
+        const all = units.flat(), spare = A.W - all.reduce((a, b) => a + b.w, 0), gp = all.map(() => .5 + Math.random()), gs = gp.reduce((a, b) => a + b, 0) + 1;
+        let x = spare * .5 / gs; all.forEach((b, i) => { b.x = Math.round(x); x += b.w + spare * gp[i] / gs; });
+        const kr = all.find(b => b.t === 'kran');
+        if (kr) {   // Ausleger: Richtung, Länge, Höhe (mind. 45 px über allem darunter = Platz zum Drunterfliegen)
+            const i = all.indexOf(kr), c = kr.x + 5, mk = all.find(b => b.t === 'laden');
+            if (crane === 'cover') { kr.d = all[i + 1] === mk ? 1 : -1; kr.L = kr.d === 1 ? mk.x + mk.w + 4 - c : c - mk.x + 4; }
+            else { kr.L = kr.pw + Math.round(rnd(16, 26)); kr.d = c + kr.L > A.W - 2 ? -1 : c - kr.L < 2 ? 1 : Math.random() < .5 ? 1 : -1; }
+            const a = Math.min(c - kr.d * 20, c + kr.d * kr.L), z = Math.max(c - kr.d * 20, c + kr.d * kr.L), under = all.filter(b => b !== kr && b.x < z && b.x + b.w > a);
+            kr.jy = Math.max(PEAK + 12, G - Math.max(0, ...under.map(tall)) - Math.round(rnd(45, 58)));
+            under.forEach(b => { const over = tall(b) - (G - kr.jy - 45); if (over > 0) b.h = Math.max(16, b.h - over); });   // zu hohe Nachbarn werden niedriger
+            s.feat.push(crane === 'cover' ? 'kran-drunter' : 'kran');
+        }
+        s.pads = [];
+        const pad = (b, x1, x2, y) => s.pads.push({ m: b.m, name: NAME[b.t], x1, x2, y });
+        all.forEach(b => {   // zeichnen (Linie von links nach rechts), Fenster nicht unter der Beschriftung
+            const { x, w, h } = b, T = G - h, top = b.pw ? T + 22 : T + 6;
+            if (b.t === 'buero' || b.t === 'hochhaus' || b.t === 'buerotank') {
+                P(x, G); P(x, T);
+                if (b.t === 'buerotank') { const tw = b.pw + 6, tx = x + (w - tw) / 2, sh = tw * .28, t = T - TK - TS;   // Tank auf dem Dach, Kessel ragt über
+                    [[tx + sh, T], [tx + sh, t + TK], [tx, t + TK], [tx, t + 3], [tx + 3, t], [tx + tw - 3, t], [tx + tw, t + 3], [tx + tw, t + TK], [tx + tw - sh, t + TK], [tx + tw - sh, T]].forEach(p => P(...p));
+                    pad(b, tx + 3, tx + tw - 3, t); }
+                else if (b.pw) pad(b, x + 2, x + w - 2, T);
+                P(x + w, T); P(x + w, G);
+                const t0 = b.t === 'buerotank' ? T + 6 : top;
+                if (b.t === 'hochhaus') { const n = Math.round(w / 4); for (let i = 1; i < n; i++) D([[x + w * i / n, t0 - 2], [x + w * i / n, G - 2]]); }
+                else { const c = Math.max(2, Math.round(w / 7)); for (let r = 0; t0 + r * 11 < G - 8; r++) for (let i = 0; i < c; i++) { const cx = x + w * (i + .5) / c; if (r === 0 && !b.pw) arch(cx, T + 13, w / c * .5, 7); else rect(cx - w / c * .25, t0 + r * 11, w / c * .5, 6); } }
+                return; }
+            if (b.t === 'laden') { const sw = b.pw ? b.pw + 2 : w * .44, s0 = x + (w - sw) / 2; [[x, G], [x, T], [s0, T], [s0, T - 6], [s0 + sw, T - 6], [s0 + sw, T], [x + w, T], [x + w, G]].forEach(p => P(...p));
+                if (b.pw) pad(b, s0 + 1, s0 + sw - 1, T - 6); const wy = b.pw ? T + 16 : T + 6; if (G - 3 - wy > 6) { rect(x + 3, wy, w - 6, G - 3 - wy); D([[x + w / 2, wy], [x + w / 2, G - 3]]); } return; }
+            if (b.t === 'kirche') { const t = w * .24, m = h * .58, cap = cx => { for (let i = 0; i <= 6; i++) { const a = R + R * i / 6; P(cx + t / 2 * Math.cos(a), T + t / 2 * Math.sin(a)); } };   // zwei Türme, dazwischen tiefes Dach (Schlupf)
+                P(x, G); P(x, T); cap(x + t / 2); P(x + t, T); P(x + t, G - m); pad(b, x + t + 2, x + w - t - 2, G - m); P(x + w - t, G - m); P(x + w - t, T); cap(x + w - t / 2); P(x + w, T); P(x + w, G);
+                [x + t / 2, x + w - t / 2].forEach(cx => { arch(cx, T + 16, t * .45, 8); arch(cx, G - h * .4, t * .45, 9); });
+                for (let i = 0; i < 2; i++) arch(x + t + (w - 2 * t) * (i + .5) / 2, G - 6, (w - 2 * t) / 2 * .45, Math.min(m - 26, 22)); return; }
+            if (b.t === 'tank') { const sh = w * .28; [[x + sh, G], [x + sh, T + TK], [x, T + TK], [x, T + 3], [x + 3, T], [x + w - 3, T], [x + w, T + 3], [x + w, T + TK], [x + w - sh, T + TK], [x + w - sh, G]].forEach(p => P(...p));   // eigenständiger Wasserturm
+                pad(b, x + 3, x + w - 3, T); for (let i = 1; i < 3; i++) D([[x + sh + (w - 2 * sh) * i / 3, T + TK + 2], [x + sh + (w - 2 * sh) * i / 3, G - 1]]); return; }
+            if (b.t === 'bruecke') { const k = G - 14, arc = []; P(x, G); P(x, k); pad(b, x + (w - b.pw) / 2, x + (w + b.pw) / 2, k); P(x + w, k); P(x + w, G);   // Fahrbahn = Fläche, Bogen = Zierde
+                for (let i = 0; i <= 14; i++) arc.push([x + w * i / 14, k - h * Math.sin(R * i / 14)]); D(arc); for (let i = 1; i < 7; i++) D([[x + w * i / 7, k], [x + w * i / 7, k - h * Math.sin(R * i / 7)]]); return; }
+            if (b.t === 'halle') { const h1 = h * .45; P(x, G); P(x, G - h1); for (let i = 0; i <= 12; i++) { const a = R + R * i / 12; P(x + w / 2 + w / 2 * Math.cos(a), G - h1 + (h - h1) * Math.sin(a)); } P(x + w, G);   // Kuppelhalle
+                const n = Math.max(2, Math.round(w / 9)); for (let i = 0; i < n; i++) arch(x + w * (i + .5) / n, G, w / n * .55, h1 * .7); D([[x, G - h1], [x + w, G - h1]]); return; }
+            if (b.t === 'theater') { const bh = h * .7; [[x, G], [x, G - bh], [x + 2, G - bh], [x + w / 2, T], [x + w - 2, G - bh], [x + w, G - bh], [x + w, G]].forEach(p => P(...p));   // Giebel + Säulen
+                D([[x + 2, G - bh], [x + w - 2, G - bh]]); const n = Math.round(w / 5); for (let i = 0; i <= n; i++) D([[x + 3 + (w - 6) * i / n, G - bh + 4], [x + 3 + (w - 6) * i / n, G - 3]]); return; }
+            if (b.t === 'nadel') { [[0, 0], [0, .55], [.2, .55], [.2, .8], [.38, .8], [.38, .9], [.49, .9], [.49, 1], [.51, 1], [.51, .9], [.62, .9], [.62, .8], [.8, .8], [.8, .55], [1, .55], [1, 0]].forEach(([u, v]) => P(x + w * u, G - h * v));   // gestufter Turm mit Antenne
+                for (let r = G - h * .78; r < G - 8; r += 9) { rect(x + w * .3, r, w * .14, 5); rect(x + w * .56, r, w * .14, 5); } return; }
+            if (b.t === 'kran') { const c = x + 5, jy = b.jy, d = b.d, L = b.L; P(c - 3, G); P(c - 3, jy + 4); P(c + 3, jy + 4); P(c + 3, G);   // Mast in der Linie, Ausleger als eigene Form
+                for (let y = G - 2; y > jy + 10; y -= 6) D([[c - 3, y], [c + 3, y - 3], [c - 3, y - 6]]);
+                const X = u => c + d * u, jib = [[-20, 4], [-20, 0], [-3, 0], [0, -6], [3, 0], [L, 0], [L, 4], [-8, 4], [-8, 12], [-17, 12], [-17, 4]].map(([u, v]) => ({ x: X(u), y: jy + v }));
+                s.solids.push({ p: d === 1 ? jib : jib.reverse() });
+                for (let u = 6; u < L - 6; u += 6) D([[X(u), jy + 4], [X(u + 3), jy], [X(u + 6), jy + 4]]); D([[X(0), jy - 6], [X(L), jy]]); D([[X(0), jy - 6], [X(-20), jy]]);
+                const hx = X(Math.min(L * .3, 14)); D([[hx, jy + 4], [hx, jy + 22]]); D([[hx - 2, jy + 22], [hx + 2, jy + 22], [hx + 2, jy + 26], [hx, jy + 28], [hx - 1.5, jy + 26.5]]);   // Seil + Haken (Zierde)
+                if (b.pw) { const e = X(L - 3), f = X(L - 3 - b.pw); pad(b, Math.min(e, f), Math.max(e, f), jy); } return; }
         });
-        B.forEach((b, i) => { const a = B[i - 1]; if (a && a.x1 > b.x0) { const m = (a.pad.x2 + b.pad.x1) / 2; a.x1 = Math.min(a.x1, m); b.x0 = Math.max(b.x0, m); } });   // Plätze überlappen nie
-        const out = []; let x = 0;
-        const fill = b => {   // Lücke bis b mit Häusern (14–30 breit) und ab und zu einer Schlucht füllen; Rest < 14 = Nachbar wird breiter
-            if (b <= x) return; if (b - x < 14) { out.at(-1).x1 = b; x = b; return; }
-            while (x < b) {
-                const last = out.at(-1), cw = Math.round(rnd(14, 20));
-                if (last && last.floor === undefined && Math.random() < .3 && (b - x - cw === 0 || b - x - cw >= 14)) { out.push({ x0: x, x1: x + cw, floor: Math.round(rnd(286, 296)) }); x += cw; continue; }
-                let w = Math.round(rnd(14, 30)); if (b - x - w < 14) w = b - x;
-                out.push({ x0: x, x1: x + w, T: Math.round(rnd(190, 280)), kind: any(['flat', 'flat', 'slant', 'round', 'dome', w >= 20 ? 'towL' : 'flat']) }); x += w;
-            }
-        };
-        B.forEach(b => { b.x0 = Math.max(Math.round(b.x0), x); b.x1 = Math.min(Math.round(b.x1), A.W); if (!out.length && b.x0 < 14) b.x0 = 0; else fill(b.x0); out.push(b); x = b.x1; });
-        fill(A.W);
-        out.forEach((b, i) => { const a = out[i - 1]; if (!a || a.floor === undefined || b.floor === undefined) return;   // nie zwei Schluchten nebeneinander: die ohne Fläche wird ein Haus
-            const o = b.pad ? a : b; if (o.pad) return; delete o.floor; o.T = Math.round(rnd(200, 250)); o.kind = 'flat'; });
-        out.forEach((b, i) => {   // Schlucht braucht hohe Nachbarn; Nachbarn springen um 0 oder mind. 8 px
-            if (b.floor === undefined) return;
-            [out[i - 1], out[i + 1]].forEach(o => { if (!o || o.floor !== undefined) return; if (o.T > b.floor - 22) { if (o.pad) o.pad.y = o.T = b.floor - 22; else o.T = Math.round(b.floor - rnd(22, 70)); } });
-        });
-        out.forEach((b, i) => { const a = out[i - 1]; if (!a || a.T === undefined || b.T === undefined || b.pad || Math.abs(a.T - b.T) >= 8) return; b.T = a.T; });
-        out.forEach((b, i) => {   // Linie ziehen
-            const { x0, x1, T, pad } = b, w = x1 - x0, low = o => !o || o.floor !== undefined || o.T > T + 8;   // Nachbar tiefer (oder Rand/Schlucht)
-            if (b.kind === 'round') b.kind = low(out[i - 1]) ? 'roundL' : low(out[i + 1]) ? 'roundR' : 'flat';   // runde Ecke nur zur tieferen Seite (sonst Haken)
-            if (b.floor !== undefined) { P(x0, b.floor); if (pad) { pts.push({ x: pad.x1, y: pad.y }, { x: pad.x2, y: pad.y }); } P(x1, b.floor); return; }
-            if (b.kind === 'towL' || b.kind === 'towR') {   // Absatz: Sockel (mit Fläche) + schmaler höherer Turm
-                const tw = pad ? (b.kind === 'towL' ? pad.x1 - 2 - x0 : x1 - pad.x2 - 2) : Math.max(8, Math.round(w * .4)), tt = Math.max(PEAK, T - rnd(20, 44));   // Turm endet 2 px vor der Fläche
-                if (tw >= 5) {
-                    if (b.kind === 'towL') { P(x0, tt); P(x0 + tw, tt); P(x0 + tw, T); if (pad) pts.push({ x: pad.x1, y: T }, { x: pad.x2, y: T }); P(x1, T); }
-                    else { P(x0, T); if (pad) pts.push({ x: pad.x1, y: T }, { x: pad.x2, y: T }); P(x1 - tw, T); P(x1 - tw, tt); P(x1, tt); }
-                    return;
-                }
-            }
-            if (b.kind === 'slant') { const r = Math.random() < .5; P(x0, r ? T + 12 : T); P(x1, r ? T : T + 12); return; }
-            if (b.kind === 'roundR') { const r = Math.min(w * .5, 10); P(x0, T); arc(x1 - r, T + r, r, r, -Math.PI / 2, 0, 6); return; }
-            if (b.kind === 'roundL') { const r = Math.min(w * .5, 10); arc(x0 + r, T + r, r, r, Math.PI, 1.5 * Math.PI, 6); P(x1, T); return; }
-            if (b.kind === 'dome') { const ry = Math.min((w - 4) / 2.4, T - PEAK); P(x0, T); arc((x0 + x1) / 2, T, (w - 4) / 2, ry, Math.PI, 2 * Math.PI); P(x1, T); return; }
-            P(x0, T); if (pad) pts.push({ x: pad.x1, y: T }, { x: pad.x2, y: T }); P(x1, T);
-        });
-        return pts;
+        P(A.W, G); s.pads.sort((a, b) => a.x1 - b.x1);
+        s.solids.push({ p: [{ x: -10, y: G }, ...pts, { x: A.W + 10, y: G }, { x: A.W + 10, y: A.H + 10 }, { x: -10, y: A.H + 10 }], line: pts });
     }
     function beerland(A, pw) {   // Bierland = Bierstadt: Gegenstände mit festen Verhältnissen auf Boden, Tisch oder Kisten (docs/magrathea.md B5)
         const G = 300, M = PADS.slice(0, pw.length), add = (o, deco = [], drip) => { s.solids.push({ p: o }); deco.forEach(d => s.deco.push(d)); if (drip) s.deco.push(drip); };

@@ -37,7 +37,7 @@ Versionsgeschichte im Detail: `docs/changelog.md` (alle Zeilen „Magrathea …�
 | KÜSTE | STRAND | BUCHT | RIFF | MARINA |
 | WÜSTE | SAND | DÜNE | PALME | OASE |
 | BIERLAND | SCHAUM | HOPFEN | FASS | WIESN |
-| BAUSTELLE | KIES | BETON | KRAN | POOL |
+| BAUSTELLE | KIES | BETON | KRAN | POOL |  ← Kopie: STADT | BÜRO | TURM | DOM | MARKT |
 | ALPEN | TAL | ALM | BERG | KITZ |
 
 **Bildschirm:**
@@ -59,7 +59,7 @@ Versionsgeschichte im Detail: `docs/changelog.md` (alle Zeilen „Magrathea …�
 - [x] B1 Kollision mit geschlossener Form
 - [x] B2 Alpen + Norwegen
 - [x] B3 Küste (Steilküste, große Welle) + Wüste (Dünen, Utah-Felsen)
-- [x] B4 Baustelle = Skyline
+- [x] B4 Baustelle = Skyline → ersetzt durch Stadt (B4 neu)
 - [x] B5 Bierland = Bierstadt
 - [x] B6 Namen rutschen / Bierland nur ×n
 - [x] Test, Handy-Prüfung, Link an Armin (06.12.2026, alle Prüfungen grün)
@@ -71,12 +71,15 @@ Versionsgeschichte im Detail: `docs/changelog.md` (alle Zeilen „Magrathea …�
 - [x] Mock-ups Welle + Steilwand mit Armin abgestimmt (06.12., mehrere Runden), umgesetzt in der Kopie:
   - **Welle (Küste):** Form von Armins Vorlage abgemessen (`WTOP`/`WUND` in `magrathea-neu.js`, in Wellenhöhe H): langer Rücken, runder Kamm, Spitze waagrecht ohne Dorn, Unterseite bauchiges C (`DEEP` = weiter nach innen), läuft flach in den Boden. `surf()` legt die Flächen neu: Rückenfläche direkt am Fuß des Rückens, Kammfläche (nur ×2/×3, nie ×10) unter dem Kamm, vorn Platz zum Anfliegen (nie vom Bildrand).
   - **Steilwand (Alpen, halbe-halbe):** `crag()` – oben Fläche, Deckel gerade/leicht wellig/rau, läuft spitz (ohne Knick) über die tiefe Fläche am Fuß. Level mit Wand = Rest sanft (keine Spitzen, weiche Hügel); ohne Wand = spitze Alpen wie gehabt. Schnabel nur ohne Wand.
-- [ ] Armin testet Welle + Steilwand am Handy
-- [ ] Danach eigene Runde: Stadt / City Skyline (statt Baustelle), dann Wüste („Esprit“)
+- [x] Armin testet Welle + Steilwand am Handy (06.12.: „sehr sehr gut, so drinnen lassen“)
+- [x] Stadt (statt Baustelle) mit Armin per Mock-up abgestimmt („gekauft“), umgesetzt in der Kopie – siehe B4
+- [ ] Armin testet Stadt am Handy
+- [ ] Offen, Rückfrage an Armin: Belohnung für schwere Flächen (unter Welle/Überhang/Kran höherer Faktor) – widerspricht „nie ×10 unter der Welle“
+- [ ] Danach Wüste („Esprit“)
 - [ ] Freigabe: Kopie ins Original übernehmen, Kopie löschen
 
 ### B1. Kollision: geschlossene Form statt Höhenlinie
-Umsetzung: `terrain()` → `nature()` (Berge, Küste, Wüste) / `skyline()` / `beerland()`; `solidAt()`, `hit()`, `labelTop()`. `s.feat` listet besondere Elemente (welle, tafelberg, felsturm, felsnadel) für Tests. Test-Schnittstelle: `MagratheaNeu.level(n)`, `MagratheaNeu.hitAt(x, y, winkel)`.
+Umsetzung: `terrain()` → `nature()` (Berge, Küste, Wüste) / `city()` / `beerland()`; `solidAt()`, `hit()`, `labelTop()`. `s.feat` listet besondere Elemente (welle, wand, kran, kran-drunter, tafelberg, felsturm, felsnadel) für Tests. Test-Schnittstelle: `MagratheaNeu.level(n)`, `MagratheaNeu.hitAt(x, y, winkel)`.
 Bisher kannte das Spiel nur „Boden-Höhe bei x“ (`groundY`). Überhänge (Welle, Kletterfels, Weizenglas-Bauch, Tulpenstiel, Krug-Henkel, Tisch) brauchen echte Formen.
 *   Gelände = Liste geschlossener Formen `s.solids` (Punkt-in-Polygon, gerade/ungerade Strahl-Regel). Berge/Küste/Wüste/Stadt = eine Form (Linie + unten zu), Bierland = Bodenstreifen + je Gegenstand eine Form (+ Tischplatte, Tischbeine).
 *   Treffer = ein Kapsel-Punkt (Beine, Unterseite Mitte, Seiten, Kuppel) steckt in einer Form oder einem Landebalken, **oder** eine Formecke steckt in der Kapsel (fängt dünne Spitzen zwischen den Beinen).
@@ -84,7 +87,7 @@ Bisher kannte das Spiel nur „Boden-Höhe bei x“ (`groundY`). Überhänge (We
 *   Später denkbar (Armin): Decke/Höhle oben – jetzt nicht.
 
 ### B2. Alpen + Norwegen (abgehakt)
-*   **Höhe nach Bedeutung** (Neigung je Fläche ×2 ×3 ×5 ×10; o = oben y 174–200, m = Mitte 214–242, u = unten 258–290, - = egal 180–288): NORWEGEN `-ou-` (WALD egal, FELS oben, FJORD unten, SAUNA egal), KÜSTE `um-u`, WÜSTE `-o-u`, BAUSTELLE `u-o-`, ALPEN `umo-` (TAL unten, ALM Mitte, BERG oben, KITZ egal aber knifflig). BIERLAND: Höhe ergibt sich aus den Gegenständen.
+*   **Höhe nach Bedeutung** (Neigung je Fläche ×2 ×3 ×5 ×10; o = oben y 174–200, m = Mitte 214–242, u = unten 258–290, - = egal 180–288): NORWEGEN `-ou-` (WALD egal, FELS oben, FJORD unten, SAUNA egal), KÜSTE `um-u`, WÜSTE `-o-u`, BAUSTELLE `u-o-` (Kopie: STADT, Höhe aus den Gebäuden), ALPEN `umo-` (TAL unten, ALM Mitte, BERG oben, KITZ egal aber knifflig). BIERLAND: Höhe ergibt sich aus den Gegenständen.
 *   Stützpunkte = Flächen + je Lücke Massiv-Buckel (1 bei Lücke < 55 px, sonst 2; Buckel 30–95 px über der höheren Seite, Mulden 10–30 px).
 *   Verbinden: Alpen gerade Linien mit Rauheit ±7 (alle 4–6 px), Norwegen Kosinus mit Rauheit ±4.
 *   **Nervenkitzel-Fläche:** Alpen = höchster Faktor, Norwegen = FJORD. Tief liegend → Wände links/rechts 50–85 px hoch (2,5 px neben der Fläche) = Schlucht; hoch liegend → Abbrüche 50–80 px.
@@ -98,10 +101,12 @@ Bisher kannte das Spiel nur „Boden-Höhe bei x“ (`groundY`). Überhänge (We
 *   **Wüste:** Dünen (Stützpunkte 24–36 px, Buckel 12–26 px, flach rauf, Lee-Seite steil `1-(1-t)^2`).
 *   **Utah-Felsen** (Monument Valley, als Elemente auf den Dünen, nicht immer): **Tafelberg** (breit, flach, steile Wände, unten Schuttkegel; der Gipfel trägt die Fläche ×3), **Felsturm** (schmaler, flach, keine Fläche), **Felsnadel** (schlank, runder Kopf). Höchstens 3 Felsen pro Bild. Name DÜNE evtl. später MESA (Namen werden ohnehin noch angepasst).
 
-### B4. Baustelle = Skyline (abgehakt)
-*   Häuser: Block, Absatz (Sockel mit Fläche + schmaler höherer Turm daneben), Schrägdach, runde Ecke, Kuppel. **Keine Antennen.**
-*   Häuser stehen **direkt aneinander** (Linie läuft von Dach zu Dach, kein Haken nach unten) **oder** lassen eine echte **Häuserschlucht ≥ 14 px**. Höhensprünge zwischen Nachbarn mind. 8 px (sonst gleich hoch).
-*   **Flächen in Schluchten:** KIES immer, BETON manchmal; KRAN auf hohem Dach (mit Turm daneben), POOL auf einem Dach.
+### B4. Stadt (ersetzt Baustelle/Skyline, umgesetzt 06.12.2026 in der Kopie)
+*   Welt `STADT`, Flächen BÜRO ×2, TURM ×3, DOM ×5, MARKT ×10. Code: `city()` in `magrathea-neu.js` (ersetzt `skyline()`).
+*   **Gebäude-Katalog** im Stil von Armins Clip-Art (Mittelzeile): Umriss hell, Fenster/Säulen gedimmt (Deko, durchfliegbar). Unter Beschriftungen keine Fenster.
+*   **Zuordnung:** ×10 MARKT (Fläche auf dem Schild), ×5 DOM oder TANK (Wassertank frei stehend oder auf einem Dach; Bürohaus mit Tank = halb so hoch wie Hochhaus), ×3 BRÜCKE/BÜRO/TURM, ×2 BÜRO/TURM (nach Breite). Kessel 22 px hoch (Beschriftung passt), Säule kurz. Deko-Gebäude ohne Fläche (Halle, Theater, Nadel) füllen auf.
+*   **Kran** (statt Statue, ~halbe Levels): waagrechter Ausleger als eigene feste Form. Entweder Fläche KRAN auf dem Ausleger-Ende (übernimmt ×5) oder Ausleger über dem MARKT ×10 → drunter einfliegen. Einflugschneise unter dem Ausleger immer ≥ 45 px.
+*   Brücke: Bogen = Deko, Fläche auf der Fahrbahn. Zu breit → Hochhaus statt Brücke.
 
 ### B5. Bierland = Bierstadt (abgehakt, Mock-up `bier-land` gezeigt)
 Katalog mit **festen Verhältnissen** (Größe variabel, Verhältnis nie):
