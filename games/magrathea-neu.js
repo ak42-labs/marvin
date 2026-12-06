@@ -69,7 +69,7 @@ const MagratheaNeu = (() => {   // KOPIE zum Testen des neuen Level-Designs (doc
         const thrill = W0 === 'NORWEGEN' ? s.pads.find(p => p.name === 'FJORD') : mount ? s.pads.reduce((a, b) => b.m > a.m ? b : a) : null;
         const room = p => { const i = s.pads.indexOf(p); return [p.x1 - (i ? s.pads[i - 1].x2 + 6 : 0), (s.pads[i + 1] ? s.pads[i + 1].x1 - 6 : A.W) - p.x2]; };
         let wave = null;   // Küste: große Welle ab Baustelle 2 manchmal, Fläche am Fuß unter dem Kamm
-        if (coast && n >= 1 && Math.random() < .8) {   // Welle nur, wo die offene Seite frei ist (nicht über den Bildrand anfliegen müssen)
+        if ((coast && n >= 1 && Math.random() < .8) || (W0 === 'ALPEN' && Math.random() < .75)) {   // Welle (Küste) bzw. Kletterwand (Alpen) nur, wo die offene Seite frei ist (nicht über den Bildrand anfliegen müssen)
             const opts = []; s.pads.forEach(p => { const [rl, rr] = room(p); if (rl >= 30 && rr >= 14 && p.x2 <= A.W - 16) opts.push({ p, d: 1, ww: Math.min(48, rl - 2) }); if (rr >= 30 && rl >= 14 && p.x1 >= 16) opts.push({ p, d: -1, ww: Math.min(48, rr - 2) }); });
             if (opts.length) { wave = any(opts); wave.p.y = Math.max(wave.p.y, Math.round(rnd(268, 288))); } }
         const mesa = dune && Math.random() < .7 ? any(s.pads.filter(p => (p.y < 215 || HIGH[W0][s.world.pads.indexOf(p.name)] === 'o') && Math.min(...room(p)) >= 22)) : null;   // Wüste: Tafelberg trägt die obere Fläche
@@ -101,9 +101,15 @@ const MagratheaNeu = (() => {   // KOPIE zum Testen des neuen Level-Designs (doc
         };
         const waveAt = (p, d, ww) => {   // Welle: Rücken steigt an, Kamm rollt über die Fläche, darunter hohl; d = 1: Welle links, Kamm nach rechts
             const H = Math.min(rnd(62, 92), p.y - PEAK - 2), L = Math.max(8, (p.x2 - p.x1) * rnd(.4, .65)), X = d === 1 ? p.x1 : p.x2;
-            const r = [[-ww, 6], [-ww * .8, -H * .12], [-ww * .6, -H * .38], [-ww * .4, -H * .68], [-ww * .22, -H * .9], [-ww * .05, -H], [L * .45, -H + 2], [L * .85, -H + 6], [L, -H + 11],
-                [L * .8, -H + 15], [L * .45, -H + 14], [L * .1, -H + 12], [-ww * .1, -H + 15], [-ww * .14, -H * .55], [-ww * .08, -H * .25], [-2, -5], [0, 0]];
-            const o = smooth(r.map(([dx, dy]) => ({ x: X + d * dx, y: p.y + dy })), 4).slice(0, -1);
+            const C = Math.min(ww * .7, H * .4), S = L + C, x = t => -C + S * t;   // Kamm reicht von hinten (−C) bis über die Fläche (L)
+            const back = [[-ww, 6], [-ww * .7, -H * .15], [-C - 2, -H * .55], [x(.15), -H * .9], [x(.4), -H]];   // Rücken: flach, oben steil
+            const lip = [[x(.7), -H * .96], [x(.92), -H * .84], [L, -H * .68], [L - 1.5, -H * .56]];   // Kamm rollt nach vorn, Spitze hängt nach unten
+            const tube = [[L - 5, -H * .64], [x(.7), -H * .76], [x(.45), -H * .77], [x(.25), -H * .68], [-C * .3, -H * .38], [-1, -H * .12], [0, 0]];   // hohl: Unterseite der Lippe, Wand fällt zur Fläche
+            if (mount) {   // Alpen: Kletterwand, kantig, Gipfel lehnt über die Fläche
+                const j = () => rnd(-3, 3), M = Math.max(L, (p.x2 - p.x1) * rnd(.6, .9)), K = [[-ww, 4], [-ww * .8, -H * .3 + j()], [-ww * .65, -H * .5], [-ww * .5, -H * .75 + j()], [-ww * .3, -H],
+                    [M * .3, -H + 7 + j() / 2], [M + 2, -H + 11], [M - 1, -H + 16], [M * .6, -H * .72], [M * .35, -H * .5 + j() / 2], [M * .15, -H * .28], [-1, -6], [0, 0]];   // Wand kippt schräg über die Fläche
+                const o = K.map(([dx, dy]) => ({ x: X + d * dx, y: p.y + dy })).slice(0, -1); fix(d === 1 ? o : o.reverse()); return; }
+            const o = smooth([...back, ...lip, ...tube].map(([dx, dy]) => ({ x: X + d * dx, y: p.y + dy })), 4).slice(0, -1);
             fix(d === 1 ? o : o.reverse());
         };
         s.pads.forEach(p => {
@@ -115,12 +121,12 @@ const MagratheaNeu = (() => {   // KOPIE zum Testen des neuen Level-Designs (doc
             const high = p.y < 225, spL = Math.random() < .5, side = l => high && l === spL ? Math.max(PEAK, p.y - rnd(24, 46)) : th ? wall() : sh();   // hohe Fläche = Plateau neben einer Spitze
             const mesaSide = d => { const x = d === 1 ? p.x1 - e : p.x2 + e, o = [[-14, base], [-10, base - mh * .1], [-6, base - mh * .24], [-2.5, base - mh * .38], [-1, p.y + mh * .12], [0, p.y]].map(([dx, y]) => ({ x: x + dx * d, y }));
                 fix(d === 1 ? o : o.reverse()); };
-            if (wv) s.feat.push('welle'); if (ms) s.feat.push('tafelberg');
+            if (wv) s.feat.push(mount ? 'wand' : 'welle'); if (ms) s.feat.push('tafelberg');
             if (wv && wv.d === 1) waveAt(p, 1, wv.ww);
             if (ms) mesaSide(1);
-            if (mount) kn.push({ x: p.x1 - (high && spL ? 5 : th ? 2.5 : 3), y: side(true) });
+            if (mount && !(wv && wv.d === 1)) kn.push({ x: p.x1 - (high && spL ? 5 : th ? 2.5 : 3), y: side(true) });
             kn.push({ x: p.x1, y: p.y, pad: 1 }, { x: p.x2, y: p.y, pad: 1 });
-            if (mount) kn.push({ x: p.x2 + (high && !spL ? 5 : th ? 2.5 : 3), y: side(false) });
+            if (mount && !(wv && wv.d === -1)) kn.push({ x: p.x2 + (high && !spL ? 5 : th ? 2.5 : 3), y: side(false) });
             if (ms) mesaSide(-1);
             if (wv && wv.d === -1) waveAt(p, -1, wv.ww);
             py = kn.at(-1).y; ax = kn.at(-1).x + 6;

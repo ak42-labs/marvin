@@ -63,7 +63,12 @@ Versionsgeschichte im Detail: `docs/changelog.md` (alle Zeilen „Magrathea …�
 - [x] B5 Bierland = Bierstadt
 - [x] B6 Namen rutschen / Bierland nur ×n
 - [x] Test, Handy-Prüfung, Link an Armin (06.12.2026, alle Prüfungen grün)
-- [ ] Armin testet am Handy → Rückmeldungen hier eintragen
+- [x] Armin testet am Handy (1. Durchgang, 06.12.) – Rückmeldung:
+  - Norwegen, Bierland: passt, abgehakt. Alpen: abgehakt bis auf Beschriftung (behoben) und Wunsch nach schrägen Steilwänden mit Überhang + Fläche am Fuß.
+  - Küste: Welle höher, nie am Bildrand (behoben); Wellenform war „erwürgter Truthahn“ → neue Form (Kamm rollt über, Spitze hängt, darunter hohl) als Vorschau.
+  - Alpen: Kletterwand (kantig, kippt schräg über eine tiefe Fläche; ersetzt dort den Schnabel) als Vorschau.
+  - Offen, eigene Besprechung: Wüste fehlt „Esprit“; Baustelle wird „Stadt / City Skyline“ mit Elementen wie in Armins ursprünglichen Skyline-Screenshots.
+- [ ] Armin bestätigt neue Welle + Kletterwand am Handy
 - [ ] Freigabe: Kopie ins Original übernehmen, Kopie löschen
 
 ### B1. Kollision: geschlossene Form statt Höhenlinie
