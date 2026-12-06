@@ -69,12 +69,16 @@ const MagratheaNeu = (() => {   // KOPIE zum Testen des neuen Level-Designs (doc
         const thrill = W0 === 'NORWEGEN' ? s.pads.find(p => p.name === 'FJORD') : mount ? s.pads.reduce((a, b) => b.m > a.m ? b : a) : null;
         const room = p => { const i = s.pads.indexOf(p); return [p.x1 - (i ? s.pads[i - 1].x2 + 6 : 0), (s.pads[i + 1] ? s.pads[i + 1].x1 - 6 : A.W) - p.x2]; };
         let wave = null;   // Küste: große Welle ab Baustelle 2 manchmal, Fläche am Fuß unter dem Kamm
-        if (coast && n >= 1 && Math.random() < .8) { const c = s.pads.filter(p => Math.max(...room(p)) >= 30); if (c.length) { const p = any(c), [rl, rr] = room(p); p.y = Math.max(p.y, Math.round(rnd(250, 279))); wave = { p, d: rl >= rr ? 1 : -1, ww: Math.min(48, Math.max(rl, rr) - 2) }; } }
+        if (coast && n >= 1 && Math.random() < .8) {   // Welle nur, wo die offene Seite frei ist (nicht über den Bildrand anfliegen müssen)
+            const opts = []; s.pads.forEach(p => { const [rl, rr] = room(p); if (rl >= 30 && rr >= 14 && p.x2 <= A.W - 16) opts.push({ p, d: 1, ww: Math.min(48, rl - 2) }); if (rr >= 30 && rl >= 14 && p.x1 >= 16) opts.push({ p, d: -1, ww: Math.min(48, rr - 2) }); });
+            if (opts.length) { wave = any(opts); wave.p.y = Math.max(wave.p.y, Math.round(rnd(268, 288))); } }
         const mesa = dune && Math.random() < .7 ? any(s.pads.filter(p => (p.y < 215 || HIGH[W0][s.world.pads.indexOf(p.name)] === 'o') && Math.min(...room(p)) >= 22)) : null;   // Wüste: Tafelberg trägt die obere Fläche
         let rocks = mesa ? 1 : 0;
-        const sides = [s.pads[0].x1 > 26 ? 1 : 0, s.pads.at(-1).x2 < A.W - 26 ? -1 : 0].filter(Boolean), kn = [], cliff = coast && !wave && sides.length ? any(sides) : 0;   // Küste: Steilküste links oder rechts, wo Platz ist (nicht mit Welle)
-        let py = mount ? rnd(230, 290) : cliff === 1 ? rnd(186, 206) : coast ? rnd(282, 294) : rnd(220, 280); kn.push({ x: 0, y: py });
-        if (cliff === 1) kn.push({ x: rnd(10, 16), y: py, lip: 1 });
+        const sides = [s.pads[0].x1 > 26 && s.pads[0].y >= 236 ? 1 : 0, s.pads.at(-1).x2 < A.W - 26 && s.pads.at(-1).y >= 236 ? -1 : 0].filter(Boolean), kn = [], cliff = coast && !wave && sides.length ? any(sides) : 0;   // Küste: Steilküste links oder rechts, wo Platz ist (nicht mit Welle)
+        const plateau = p => Math.min(rnd(186, 206), p.y - 30);   // Steilküste: Plateau mind. 30 px über der Nachbarfläche
+        let py = mount ? rnd(230, 290) : cliff === 1 ? plateau(s.pads[0]) : coast ? rnd(282, 294) : rnd(220, 280); kn.push({ x: 0, y: py });
+        let ax = 0;
+        if (cliff === 1) { kn.push({ x: rnd(10, 16), y: py, lip: 1 }); ax = kn.at(-1).x + 4; }
         const fix = pts => pts.forEach(p => kn.push({ x: p.x, y: p.y, fix: 1 }));
         const rock = (cx, base, thin) => {   // Utah: Felsturm (flach) oder Felsnadel (runder Kopf), unten Schuttkegel
             const nd = thin || Math.random() < .5; s.feat.push(nd ? 'felsnadel' : 'felsturm'); const hw = nd ? 4 : rnd(6, 9), top = Math.max(PEAK + 6, base - rnd(nd ? 45 : 35, nd ? 75 : 65)), h = base - top, o = [];
@@ -89,20 +93,19 @@ const MagratheaNeu = (() => {   // KOPIE zum Testen des neuen Level-Designs (doc
             if (dune && gap >= 28 && rocks < 3 && Math.random() < .6) { rocks++; rock(ax + gap * rnd(.4, .6), Math.max(a, b) - rnd(0, 8), gap < 40); return; }
             const cnt = gap < 55 ? 1 : 2, hi = Math.min(a, b), lo = Math.max(a, b);
             for (let i = 1; i <= cnt; i++) {
-                const hump = mount ? (cnt === 1 || i === 1 || Math.random() < .3) : (i + (a > 250 ? 1 : 0)) % 2 === 1;
+                const hump = !(coast && cliff && (ax < 20 || bx > A.W - 20)) && (mount ? (cnt === 1 || i === 1 || Math.random() < .3) : (i + (a > 250 ? 1 : 0)) % 2 === 1);   // neben der Steilküste nur Mulden (sonst kreuzt die Linie)
                 const f = dune ? (cnt === 1 ? rnd(.6, .75) : i === 1 ? rnd(.3, .45) : rnd(.75, .85)) : (i - .5 + rnd(-.15, .15)) / cnt;
                 const yy = hump ? hi - (mount ? rnd(30, 95) * grow : dune ? rnd(12, 26) : rnd(14, 34)) : lo + (mount ? rnd(10, 30) : coast ? rnd(16, 30) : rnd(10, 24));
                 kn.push({ x: ax + gap * f, y: clamp(yy, PEAK, coast ? 298 : LOW), hump });
             }
         };
         const waveAt = (p, d, ww) => {   // Welle: Rücken steigt an, Kamm rollt über die Fläche, darunter hohl; d = 1: Welle links, Kamm nach rechts
-            const H = Math.min(rnd(40, 70), p.y - PEAK), L = Math.max(8, (p.x2 - p.x1) * rnd(.4, .65)), X = d === 1 ? p.x1 : p.x2;
+            const H = Math.min(rnd(62, 92), p.y - PEAK - 2), L = Math.max(8, (p.x2 - p.x1) * rnd(.4, .65)), X = d === 1 ? p.x1 : p.x2;
             const r = [[-ww, 6], [-ww * .8, -H * .12], [-ww * .6, -H * .38], [-ww * .4, -H * .68], [-ww * .22, -H * .9], [-ww * .05, -H], [L * .45, -H + 2], [L * .85, -H + 6], [L, -H + 11],
                 [L * .8, -H + 15], [L * .45, -H + 14], [L * .1, -H + 12], [-ww * .1, -H + 15], [-ww * .14, -H * .55], [-ww * .08, -H * .25], [-2, -5], [0, 0]];
             const o = smooth(r.map(([dx, dy]) => ({ x: X + d * dx, y: p.y + dy })), 4).slice(0, -1);
             fix(d === 1 ? o : o.reverse());
         };
-        let ax = 0;
         s.pads.forEach(p => {
             const th = p === thrill, wall = () => clamp(p.y > 225 ? p.y - rnd(50, 85) : p.y + rnd(50, 80), PEAK, LOW), sh = () => p.y + rnd(3, 9);
             const wv = wave && wave.p === p ? wave : null, ms = p === mesa;
@@ -122,7 +125,7 @@ const MagratheaNeu = (() => {   // KOPIE zum Testen des neuen Level-Designs (doc
             if (wv && wv.d === -1) waveAt(p, -1, wv.ww);
             py = kn.at(-1).y; ax = kn.at(-1).x + 6;
         });
-        const ey = mount ? rnd(220, 290) : cliff === -1 ? rnd(186, 206) : coast ? rnd(282, 294) : rnd(220, 280);
+        const ey = mount ? rnd(220, 290) : cliff === -1 ? plateau(s.pads.at(-1)) : coast ? rnd(282, 294) : rnd(220, 280);
         if (cliff === -1) { mid(py, ax, ey, A.W - 14); kn.push({ x: A.W - rnd(10, 16), y: ey, lip: -1 }); } else mid(py, ax, ey, A.W);
         kn.push({ x: A.W, y: ey });
         const alp = W0 === 'ALPEN', rough = alp ? 7 : W0 === 'NORWEGEN' ? 4 : 0, pts = [];
@@ -306,7 +309,7 @@ const MagratheaNeu = (() => {   // KOPIE zum Testen des neuen Level-Designs (doc
         return s.solids.some(o => o.x1 <= s.x + 7 && o.x2 >= s.x - 7 && o.y1 <= s.y + 7 && o.y2 >= s.y - 7 && o.p.some(v => { const dx = v.x - s.x, dy = v.y - s.y, lx = dx * co + dy * si, ly = -dx * si + dy * co; return Math.abs(lx) <= 4.5 && Math.abs(ly) <= 4.5; }));
     }
     function labelTop(A, p) {   // Name unter der Fläche; kreuzt eine Flanke die Schrift, rutscht er tiefer, zu tief = über die Fläche
-        const c = A.ctx(); c.font = "4px 'Press Start 2P'"; const cx = (p.x1 + p.x2) / 2, hw = c.measureText(p.name).width / 2 + 1;
+        const c = A.ctx(); c.font = "4px 'Press Start 2P'"; const cx = (p.x1 + p.x2) / 2, hw = Math.max(2, c.measureText(p.name).width / 2 - 2);   // Schrift darf eine Flanke um 2 px streifen
         let top = p.y + 4;
         for (let x = cx - hw; x <= cx + hw; x++) { let y = p.y + 1; while (y < A.H - 14 && !solidAt(x, y)) y++; top = Math.max(top, y + 3); }
         top = Math.min(top, A.H - 14); return top > p.y + 20 ? p.y - 21 : top;
