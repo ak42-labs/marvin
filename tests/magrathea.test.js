@@ -30,6 +30,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript' };
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await wait(200);
     ok((await S()).state === 'play', 'Tipp startet das Spiel');
+    ok(await page.evaluate(() => { const s = Magrathea.debug(); return s.world.name === 'NORWEGEN' && s.pads.map(p => p.name).sort().join() === 'FELS,FJORD,WALD' && s.msg === 'BAUSTELLE 1 · NORWEGEN'; }), 'Baustelle 1 = Welt NORWEGEN (WALD, FELS, FJORD)');
 
     // NORMAL: ein Finger irgendwo – seitlich ziehen = kippen, rauf ziehen = Gas (stufenlos), loslassen = Gas weg, Neigung bleibt
     const finger = (type, fx, fy) => page.evaluate(([type, x, y]) => document.getElementById('cv').dispatchEvent(new PointerEvent(type, { pointerId: 7, clientX: x, clientY: y, bubbles: true, pointerType: 'touch' })), [type, box.x + box.width * fx, box.y + box.height * fy]);

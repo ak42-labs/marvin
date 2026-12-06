@@ -6,7 +6,11 @@
 const Magrathea = (() => {
     const C = '#FFB25C';
     const SHIP = ['...XXX...', '..X...X..', '.X.X.X.X.', '.X.....X.', 'XXXXXXXXX', '.X.XXX.X.', '.X.....X.', 'X.......X', 'X.......X'];   // Kapsel mit Marvins Augen
-    const PADS = [{ m: 2, name: 'WÜSTE' }, { m: 3, name: 'KÜSTE' }, { m: 5, name: 'FJORD' }, { m: 10, name: 'NORWY' }];   // je schmaler, desto mehr Punkte; ×10 ab Baustelle 3. Themenwelten (Namens-Sets je Baustelle) folgen
+    const PADS = [2, 3, 5, 10];   // Faktoren der Landeflächen: je schmaler, desto mehr Punkte; ×10 ab Baustelle 3
+    const WORLDS = [   // Themenwelten: pro Baustelle eine, Namen der Flächen ×2 / ×3 / ×5 / ×10 (Baustelle 1 immer Norwegen, dann zufällig ohne Wiederholung)
+        { name: 'NORWEGEN', pads: ['WALD', 'FELS', 'FJORD', 'SAUNA'] }, { name: 'KÜSTE', pads: ['STRAND', 'BUCHT', 'RIFF', 'MARINA'] },
+        { name: 'WÜSTE', pads: ['SAND', 'DÜNE', 'PALME', 'OASE'] }, { name: 'BIERLAND', pads: ['SCHAUM', 'HOPFEN', 'FASS', 'WIESN'] },
+        { name: 'BAUSTELLE', pads: ['KIES', 'BETON', 'KRAN', 'POOL'] }, { name: 'ALPEN', pads: ['TAL', 'ALM', 'BERG', 'KITZ'] }];
     const DEG = Math.PI / 180, DIFF = {   // Tank; sanft (volle Punkte) bzw. hart (halbe Punkte) bis: Fallen, Seitwärts, Schräglage
         leicht: { tank: 999, soft: { vy: 18, vx: 10, ang: 15 * DEG }, hard: { vy: 28, vx: 15, ang: 22 * DEG } },
         normal: { tank: 850, soft: { vy: 15, vx: 8, ang: 12 * DEG }, hard: { vy: 22, vx: 12, ang: 18 * DEG } },
@@ -42,7 +46,7 @@ const Magrathea = (() => {
         const ws = [Math.max(24, 36 - n * 2), Math.max(18, 27 - n * 2), Math.max(14, 19 - n), 12];   // schmaler je Baustelle; ×5 nie unter 1,5× Kapsel, ×10 knapp breiter als die Beine
         const rough = 100 + Math.min(n, 7) * 9;   // Gelände schroffer je Baustelle (größere Sprünge, steilere Flanken), ab Baustelle 8 gleich
         const k = n >= 2 ? 4 : 3, seg = A.W / k, reg = [...Array(k).keys()].sort(() => Math.random() - .5);
-        s.pads = PADS.slice(0, k).map((p, i) => { const w = ws[i], x1 = Math.round(reg[i] * seg + 4 + Math.random() * (seg - 8 - w)); return { m: p.m, name: p.name, x1, x2: x1 + w, y: Math.round(220 + Math.random() * 68) }; }).sort((a, b) => a.x1 - b.x1);
+        s.pads = PADS.slice(0, k).map((m, i) => { const w = ws[i], x1 = Math.round(reg[i] * seg + 4 + Math.random() * (seg - 8 - w)); return { m, name: s.world.pads[i], x1, x2: x1 + w, y: Math.round(220 + Math.random() * 68) }; }).sort((a, b) => a.x1 - b.x1);
         const pts = []; let x = 0, y = 235 + Math.random() * 40;
         const jag = to => { while (x < to) { pts.push({ x, y }); x += 5 + Math.random() * 7; y = clamp(y + (Math.random() - .5) * rough, PEAK, LOW); } };
         s.pads.forEach(p => { jag(p.x1 - 3); pts.push({ x: p.x1, y: p.y }, { x: p.x2, y: p.y }); x = p.x2 + 4 + Math.random() * 4; y = p.y + (Math.random() - .5) * 30; });
@@ -56,10 +60,14 @@ const Magrathea = (() => {
         for (let i = 1; i < g.length; i++) if (g[i].x >= x) { const a = g[i - 1], b = g[i]; return a.y + (b.y - a.y) * (x - a.x) / ((b.x - a.x) || 1); }
     }
     function level(A, n) {
+        if (s.wn !== n) {   // neue Baustelle = neue Welt (nach Absturz bleibt sie)
+            const prev = s.world; s.wn = n;
+            s.world = n === 0 ? WORLDS[0] : (() => { let w; do w = WORLDS[Math.floor(Math.random() * WORLDS.length)]; while (w === prev); return w; })();
+        }
         s.n = n; terrain(A, n);
         s.g = 16 * (1 + Math.min(Math.floor(n / 2), 4) * .075); s.fuel = s.fuel0 = DIFF[diff].tank;   // Schwerkraft alle 2 Baustellen +7,5 % (max +30 %), Tank jede Baustelle voll
         s.x = 20 + Math.random() * (A.W - 40); s.y = 54; s.vx = (Math.random() - .5) * 30; s.vy = 0; s.ang = 0;
-        s.state = 'play'; s.banner = 2; s.msg = 'BAUSTELLE ' + (n + 1); s.hold = 0; s.thr = 0; s.low = false;
+        s.state = 'play'; s.banner = 2; s.msg = 'BAUSTELLE ' + (n + 1) + ' · ' + s.world.name; s.hold = 0; s.thr = 0; s.low = false;
         s.zero = { ...tiltNow };   // Profi: so wie das Handy jetzt gehalten wird = gerade, kein Gas
         if (mode === 'profi' && !tiltNow.ok) s.msg = 'KEIN NEIGUNGSSENSOR';
         touch.forEach(f => { f.a0 = 0; f.t0 = 0; f.x0 = f.x; f.y0 = f.y; });
