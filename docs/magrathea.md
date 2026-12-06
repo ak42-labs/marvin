@@ -73,6 +73,7 @@ Versionsgeschichte im Detail: `docs/changelog.md` (alle Zeilen „Magrathea …�
   - **Steilwand (Alpen, halbe-halbe):** `crag()` – oben Fläche, Deckel gerade/leicht wellig/rau, läuft spitz (ohne Knick) über die tiefe Fläche am Fuß. Level mit Wand = Rest sanft (keine Spitzen, weiche Hügel); ohne Wand = spitze Alpen wie gehabt. Schnabel nur ohne Wand.
 - [x] Armin testet Welle + Steilwand am Handy (06.12.: „sehr sehr gut, so drinnen lassen“)
 - [x] Stadt (statt Baustelle) mit Armin per Mock-up abgestimmt („gekauft“), umgesetzt in der Kopie – siehe B4
+- [x] 2. Handy-Runde Küste/Alpen (06.12.): vor der Kammfläche immer freie Einflugseite (12 px mehr Platz, Flächen davor flach ≤ 16 px über dem Wellenfuß); Alpen-Schlucht der ×10 mit Boden bis 10 px neben der Fläche (vorher 2,5 px, „keine Toleranz“)
 - [ ] Armin testet Stadt am Handy
 - [x] Belohnung (Armin 06.12., ersetzt „nie ×10 unter der Welle“): das Schwere gehört unten rein – unter dem Wellenkamm und am Fuß der Steilwand liegt immer die höchste Fläche (ab Baustelle 3 ×10), beim Kran der MARKT ×10 unter dem Ausleger
 - [ ] Danach Wüste („Esprit“)

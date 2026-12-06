@@ -71,13 +71,14 @@ const MagratheaNeu = (() => {   // KOPIE zum Testen des neuen Level-Designs (doc
     function surf(A) {   // Küste: Flächen neu legen – Rückenfläche q am Fuß der Welle, höchste Fläche p unter dem Kamm (Anreiz), Rest daneben; vorn immer Platz zum Anfliegen
         const P = s.pads, p = P.reduce((a, b) => b.m > a.m ? b : a), q = any(P.filter(o => o !== p)), rest = P.filter(o => o !== p && o !== q), d = Math.random() < .5 ? 1 : -1, w = o => o.x2 - o.x1;
         const nb = Math.floor(Math.random() * (rest.length + (rest.length ? 0 : 1))), back = rest.slice(0, nb), front = rest.slice(nb);   // vorn mind. eine Fläche, falls es eine gibt
-        const ow = rest.reduce((a, o) => a + w(o) + 8, 0), H = Math.min(rnd(64, 86), (A.W - 20 - ow - w(p) - w(q) - (front.length ? 0 : 12)) / WU); if (H < 46) return null;
+        const ow = rest.reduce((a, o) => a + w(o) + 8, 0), H = Math.min(rnd(64, 86), (A.W - 20 - ow - w(p) - w(q) - 12) / WU); if (H < 42) return null;
         const L = d === 1 ? [...back, q, p, ...front] : [...front, p, q, ...back], gap = L.map((o, i) => i === 0 ? 10 : (o === p && L[i - 1] === q) || (o === q && L[i - 1] === p) ? WU * H : 8);
-        gap.push(10); if (!front.length) gap[L.indexOf(p) + (d === 1 ? 1 : 0)] += 12;   // vor der Kammfläche Platz zum Anfliegen (Bildrand)
+        gap.push(10); gap[L.indexOf(p) + (d === 1 ? 1 : 0)] += 12;   // vor der Kammfläche immer Platz zum Anfliegen
         const slack = A.W - gap.reduce((a, b) => a + b, 0) - L.reduce((a, o) => a + w(o), 0), wt = gap.map(() => Math.random()), sw = wt.reduce((a, b) => a + b, 0);
         let x = 0; const y0 = Math.round(rnd(276, 288));
         L.forEach((o, i) => { const pair = i > 0 && [p, q].includes(o) && [p, q].includes(L[i - 1]), ww = w(o); x += gap[i] + (pair ? 0 : slack * wt[i] / sw); o.x1 = Math.round(x); o.x2 = o.x1 + ww; x = o.x2; });   // zwischen Rücken- und Kammfläche genau die Welle
-        p.y = q.y = y0; P.sort((a, b) => a.x1 - b.x1); s.feat.push('welle');
+        p.y = q.y = y0; front.forEach(o => o.y = Math.max(o.y, Math.round(y0 - rnd(0, 16))));   // vorn nur flach: Einflug unter den Kamm frei
+        P.sort((a, b) => a.x1 - b.x1); s.feat.push('welle');
         const X = d === 1 ? p.x1 + UP * H : p.x2 - UP * H, m = ([u, h]) => ({ x: X - d * u * H, y: y0 - h * H });
         const und = WUND.map(([u, h]) => [u * DEEP, h]), top = WTOP.map(m), o = [...smooth(top, 6), ...smooth([top.at(-1), ...und.map(m), m([UP, 0])], 6).slice(1)].slice(1, -1);
         return { p, q, d, pts: d === 1 ? o : o.reverse() };
@@ -131,15 +132,16 @@ const MagratheaNeu = (() => {   // KOPIE zum Testen des neuen Level-Designs (doc
             const th = p === thrill && !calm, wall = () => clamp(p.y > 225 ? p.y - rnd(50, 85) : p.y + rnd(50, 80), PEAK, LOW), sh = () => p.y + rnd(3, 9);
             const ms = p === mesa;
             const e = rnd(3, 7), base = Math.min(288, p.y + rnd(45, 75)), mh = base - p.y;   // Tafelberg: Gipfel etwas breiter als die Fläche, steile Wände, Schuttkegel
-            if (p === WR) fix(wave.pts); else mid(py, ax, ms ? p.y + 50 : p.y, ms ? p.x1 - e - 14 : p.x1 - 3);   // Welle/Wand verbindet ihre zwei Flächen direkt
+            const pit = th && W0 === 'ALPEN', fl = i => Math.max(2.5, Math.min(10, room(p)[i] - 4));   // Alpen-Schlucht: Boden neben der Fläche bis 10 px breiter (Platz zum Manövrieren)
+            if (p === WR) fix(wave.pts); else mid(py, ax, ms ? p.y + 50 : p.y, ms ? p.x1 - e - 14 : pit ? p.x1 - fl(0) - 5 : p.x1 - 3);   // Welle/Wand verbindet ihre zwei Flächen direkt
             const high = p.y < 225 && !calm, spL = Math.random() < .5, side = l => high && l === spL ? Math.max(PEAK, p.y - rnd(24, 46)) : th ? wall() : sh();   // hohe Fläche = Plateau neben einer Spitze
             const mesaSide = d => { const x = d === 1 ? p.x1 - e : p.x2 + e, o = [[-14, base], [-10, base - mh * .1], [-6, base - mh * .24], [-2.5, base - mh * .38], [-1, p.y + mh * .12], [0, p.y]].map(([dx, y]) => ({ x: x + dx * d, y }));
                 fix(d === 1 ? o : o.reverse()); };
             if (ms) s.feat.push('tafelberg');
             if (ms) mesaSide(1);
-            if (mount && p !== WR) kn.push({ x: p.x1 - (high && spL ? 5 : th ? 2.5 : 3), y: side(true) });
+            if (pit && p !== WR) kn.push({ x: p.x1 - fl(0) - 2, y: wall() }, { x: p.x1 - fl(0), y: p.y + 2, fix: 1 }); else if (mount && p !== WR) kn.push({ x: p.x1 - (high && spL ? 5 : th ? 2.5 : 3), y: side(true) });
             kn.push({ x: p.x1, y: p.y, pad: 1 }, { x: p.x2, y: p.y, pad: 1 });
-            if (mount && p !== WL) kn.push({ x: p.x2 + (high && !spL ? 5 : th ? 2.5 : 3), y: side(false) });
+            if (pit && p !== WL) kn.push({ x: p.x2 + fl(1), y: p.y + 2, fix: 1 }, { x: p.x2 + fl(1) + 2, y: wall() }); else if (mount && p !== WL) kn.push({ x: p.x2 + (high && !spL ? 5 : th ? 2.5 : 3), y: side(false) });
             if (ms) mesaSide(-1);
             py = kn.at(-1).y; ax = kn.at(-1).x + 6;
         });
