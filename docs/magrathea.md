@@ -1,6 +1,6 @@
 # Magrathea – Spiel 3 der Marvin Arcade (Lande-Spiel)
 
-Status: umgesetzt bis 06.12.2026 (Teil A). Teil B = entschieden, noch nicht gebaut. Teil C = offen.
+Status: Teil A umgesetzt (Original-Spiel). Teil B = neues Level-Design, freigegeben 06.12.2026, Umsetzung als Kopie (siehe B, Fortschritt). Teil C = offen.
 Dateien: `games/magrathea.js`, `games/magrathea.html`, Test `node tests/magrathea.test.js` (Pixel 7, ~36 Prüfungen).
 Arbeitsweise mit Armin: **erst besprechen, dann Bilder/Mock-up, dann umsetzen**. Fragen in Antworten **immer zuerst**, Details danach.
 Versionsgeschichte im Detail: `docs/changelog.md` (alle Zeilen „Magrathea …“).
@@ -51,47 +51,80 @@ Versionsgeschichte im Detail: `docs/changelog.md` (alle Zeilen „Magrathea …�
 
 ---
 
-## B. Entschieden, noch nicht gebaut
+## B. Neues Level-Design (entschieden 06.12.2026, Umsetzung läuft als Kopie)
 
-### B1. Geländeform je Welt (Mock-up gezeigt, Armin gefällt die Richtung)
-![Mock-up der sechs Welten](img/magrathea-formen.png)
+**Vorgehen:** Umsetzung in einer **Kopie** `games/magrathea-neu.html` + `games/magrathea-neu.js` (globaler Name `MagratheaNeu`), Test `node tests/magrathea-neu.test.js`. Nicht in `games/list.js`, nur per Direkt-Link `https://ak42-labs.github.io/marvin/games/magrathea-neu.html` (Zusatz `?w=BIERLAND` erzwingt eine Welt, `?n=3` startet bei Baustelle 3 – nur zum Testen). Kein Branch, weil Pages nur `main` ausliefert und Armin am Handy testen soll; das Original und sein geteilter Link bleiben unberührt. **Gibt Armin die Kopie frei:** Inhalt der Kopie ins Original übernehmen (Name wieder `Magrathea`, Testparameter dürfen bleiben), Kopie + Kopie-Test löschen, Changelog, `CLAUDE.md`.
 
-*   **zackig**: ALPEN (Rauheit ×1,35), NORWEGEN (+ schmale tiefe Fjord-Einschnitte, ~20 % je Punkt: zwei Punkte 50–90 px tiefer, 3–5 px breit).
-*   **weich**: WÜSTE, KÜSTE – Stützpunkte alle 10–20 px, dazwischen Kosinus-Kurve (alle 2 px), Landeflächen bleiben flach. KÜSTE: gestrichelte Wasserlinie in den Tälern (im Mock-up bei y 292 – **höher legen**, damit sie zuverlässig sichtbar ist).
-*   **eckig**: BAUSTELLE, BIERLAND – waagrechte Stufen 6–16 px, dazwischen senkrechte Sprünge (x + 0,3), Rauheit ×0,8.
-*   Offen: KÜSTE evtl. als Steilküste eckig, dann BIERLAND weich (Aufteilung 2-2-2 bleibt).
-*   Mock-up-Code (in `terrain()` statt der bisherigen `jag`-Schleife):
+**Fortschritt (abhaken beim Bauen):**
+- [ ] B1 Kollision mit geschlossener Form
+- [ ] B2 Alpen + Norwegen
+- [ ] B3 Küste (Steilküste, große Welle) + Wüste (Dünen, Utah-Felsen)
+- [ ] B4 Baustelle = Skyline
+- [ ] B5 Bierland = Bierstadt
+- [ ] B6 Namen rutschen / Bierland nur ×n
+- [ ] Test, Handy-Prüfung, Link an Armin
 
-```js
-const style = { ALPEN: 'zack', NORWEGEN: 'zack', 'WÜSTE': 'weich', 'KÜSTE': 'weich', BAUSTELLE: 'eck', BIERLAND: 'eck' }[s.world.name];
-const R = rough * (s.world.name === 'ALPEN' ? 1.35 : style === 'eck' ? .8 : 1);
-let pts = []; let x = 0, y = 235 + Math.random() * 40;
-const next = () => clamp(y + (Math.random() - .5) * R, PEAK, LOW);
-const jag = to => { while (x < to) {
-    if (style === 'eck') { const run = 6 + Math.random() * 10; pts.push({ x, y }, { x: Math.min(x + run, to), y }); x = Math.min(x + run, to) + .3; y = next(); continue; }
-    pts.push({ x, y });
-    if (s.world.name === 'NORWEGEN' && Math.random() < .2 && x + 8 < to) { const d = Math.min(LOW, y + 50 + Math.random() * 40); pts.push({ x: x + 3, y: d }, { x: x + 5, y: d }); x += 8; continue; }
-    x += style === 'weich' ? 10 + Math.random() * 10 : 5 + Math.random() * 7; y = next(); } };
-// Landeflächen-Punkte mit pad: 1 markieren; danach bei 'weich' zwischen Nicht-Flächen-Punkten Kosinus-Kurve einfügen.
-```
+### B1. Kollision: geschlossene Form statt Höhenlinie
+Bisher kannte das Spiel nur „Boden-Höhe bei x“ (`groundY`). Überhänge (Welle, Kletterfels, Weizenglas-Bauch, Tulpenstiel, Krug-Henkel, Tisch) brauchen echte Formen.
+*   Gelände = Liste geschlossener Formen `s.solids` (Punkt-in-Polygon, gerade/ungerade Strahl-Regel). Berge/Küste/Wüste/Stadt = eine Form (Linie + unten zu), Bierland = Bodenstreifen + je Gegenstand eine Form (+ Tischplatte, Tischbeine).
+*   Treffer = ein Kapsel-Punkt (Beine, Unterseite Mitte, Seiten, Kuppel) steckt in einer Form oder einem Landebalken, **oder** eine Formecke steckt in der Kapsel (fängt dünne Spitzen zwischen den Beinen).
+*   Landung wie bisher (Grenzen je Schwierigkeit), zusätzlich muss der tiefste Fuß auf Höhe der Balken-Oberkante sein (±3 px). Wer mit der Seite am Überhang hängen bleibt, stürzt ab.
+*   Später denkbar (Armin): Decke/Höhle oben – jetzt nicht.
 
-### B2. Namen rutschen nach unten statt Gelände zu verbreitern
-Spektakuläre knappe Flächen neben Spitzen sollen bleiben. Kreuzt eine Flanke die Schrift, rutscht der Name tiefer (unten gehen Spitzen auseinander): Schriftbreite messen, über diese Breite die tiefste Geländelinie suchen, Name 3 px darunter (max. bis unten −14). Im Mock-up gezeigt (POOL, SAUNA).
+### B2. Alpen + Norwegen (abgehakt)
+*   **Höhe nach Bedeutung** (Neigung je Fläche ×2 ×3 ×5 ×10; o = oben y 174–200, m = Mitte 214–242, u = unten 258–290, - = egal 180–288): NORWEGEN `-ou-` (WALD egal, FELS oben, FJORD unten, SAUNA egal), KÜSTE `um-u`, WÜSTE `-o-u`, BAUSTELLE `u-o-`, ALPEN `umo-` (TAL unten, ALM Mitte, BERG oben, KITZ egal aber knifflig). BIERLAND: Höhe ergibt sich aus den Gegenständen.
+*   Stützpunkte = Flächen + je Lücke Massiv-Buckel (1 bei Lücke < 55 px, sonst 2; Buckel 30–95 px über der höheren Seite, Mulden 10–30 px).
+*   Verbinden: Alpen gerade Linien mit Rauheit ±7 (alle 4–6 px), Norwegen Kosinus mit Rauheit ±4.
+*   **Nervenkitzel-Fläche:** Alpen = höchster Faktor, Norwegen = FJORD. Tief liegend → Wände links/rechts 50–85 px hoch (2,5 px neben der Fläche) = Schlucht; hoch liegend → Abbrüche 50–80 px.
+*   Hohe Flächen (y < 225): auf einer Seite eine Spitze (5 px daneben, 24–46 px höher) = Plateau neben dem Gipfel; sonst Schulter 3–9 px tiefer.
+*   **Überhang** („Schnabel“ an einem Buckel: Punkte (x ± 7, y + 3), (x ± 1, y + 16)): Alpen 85 %, Küste 40 %, Norwegen 35 % – höchstens einer pro Bild. Nicht übertreiben.
+*   Gipfel nie höher als y 160.
 
-### B3. Ring (Scroll-Welt) als Demo-Link `games/magrathea.html?ring=1`
+### B3. Küste + Wüste
+*   **Küste:** sanft rollend (Kosinus), zwischen Flächen Buckel oder Mulde. Steilküste auf einer Seite (Rand-Plateau 186–206), Profil wie eine Welle (`1-(1-t)^3` bzw. `t^3`) mit Schnabel-Überhang. Keine Wasserlinie.
+*   **Große Welle** (neu, nicht bei jeder Küste: ab Baustelle 2 manchmal, ~50 %): 40–70 px hoch, Kamm rollt nach vorne über, **Landefläche am Fuß unter dem Kamm** (Kamm ragt 35–60 % über die Fläche) – Mutprobe: unter den Überhang schweben.
+*   **Wüste:** Dünen (Stützpunkte 24–36 px, Buckel 12–26 px, flach rauf, Lee-Seite steil `1-(1-t)^2`).
+*   **Utah-Felsen** (Monument Valley, als Elemente auf den Dünen, nicht immer): **Tafelberg** (breit, flach, steile Wände, unten Schuttkegel; der Gipfel trägt die Fläche ×3), **Felsturm** (schmaler, flach, keine Fläche), **Felsnadel** (schlank, runder Kopf). Höchstens 3 Felsen pro Bild. Name DÜNE evtl. später MESA (Namen werden ohnehin noch angepasst).
+
+### B4. Baustelle = Skyline (abgehakt)
+*   Häuser: Block, Absatz (Sockel mit Fläche + schmaler höherer Turm daneben), Schrägdach, runde Ecke, Kuppel. **Keine Antennen.**
+*   Häuser stehen **direkt aneinander** (Linie läuft von Dach zu Dach, kein Haken nach unten) **oder** lassen eine echte **Häuserschlucht ≥ 14 px**. Höhensprünge zwischen Nachbarn mind. 8 px (sonst gleich hoch).
+*   **Flächen in Schluchten:** KIES immer, BETON manchmal; KRAN auf hohem Dach (mit Turm daneben), POOL auf einem Dach.
+
+### B5. Bierland = Bierstadt (abgehakt, Mock-up `bier-land` gezeigt)
+Katalog mit **festen Verhältnissen** (Größe variabel, Verhältnis nie):
+
+| Form | Verhältnis (B : H) | Details | Fläche |
+|---|---|---|---|
+| Maßkrug | 1 : 1,6 (+ Henkel 0,5 B) | gerader Rand oben (keine Daumenrast), Henkel nach Vorlage, kürzer (oben 22 %, unten 72 % der Höhe), Bodenplatte sichtbar, Henkel links oder rechts, innen D-Loch (nur Zeichnung, Henkel ist massiv) | ×3, ×2 |
+| Weizenglas | 1 : 3 | mit Bauch, unten schmal, Fuß leicht breiter; Profil `[[0,.44],[.08,.48],[.22,.5],[.45,.43],[.7,.32],[.82,.28],[.9,.3],[.95,.36],[1,.38]]`, Rand .88 B | ×5 |
+| Tulpe | 1 : 2 | Kelch auf Stiel (Überhang), Profil `[[0,.42],[.12,.47],[.28,.5],[.4,.42],[.48,.2],[.52,.07],[.84,.07],[.9,.12],[.95,.42],[1,.45]]`, Rand .84 B | ×5 |
+| Fass stehend | 1 : 1,3 | gewölbt `[[0,.42],[.25,.48],[.5,.5],[.75,.48],[1,.42]]`, Reifen bei 16 % / 86 %, Deckel .84 B | ×3, ×2; kleines Fass auf großem = ×10 |
+| Flasche | 1 : 3,3 | Kronkorken + Wulst, langer Hals-Ansatz, gerader Bauch; Kronkorken (.5 B) = ×10-Fläche „wie ein Gipfelplateau“ | ×10 |
+| Sixpack | Höhe .38 B | drei Flaschen von der Seite, niedriger Träger mit Griff | – (unter Tischen) |
+| Bierkiste | 1,5 : 1 | mit 4 Hälsen nur als Kulisse unter Tischen; geschlossen = Sockel | – |
+
+*   **Schaumkrone** = Wolke aus 3 Kreisen, ragt über den Rand, mit Tropfen als Zeichnung. **Schaum = keine Fläche.** Ohne Schaum = flacher Rand = Fläche.
+*   **Dose gestrichen** (zu formlos).
+*   Zuordnung: ×10 Flasche oder Fass auf Fass · ×5 Weizen, Tulpe oder Boden · ×3 Krug oder Fass · ×2 Fass, Krug oder Boden.
+*   Regeln: höchstens **eine** Fläche am Boden, nie am Bildrand, nie zwei Boden-Flächen nebeneinander. Abstand zwischen Gegenständen ≥ 6 px. Boden y 300.
+*   **Biertische** (1–2, Höhe Boden −48 bzw. −36) über 2–3 Gegenständen (keine Boden-Fläche darunter), dürfen über den Rand ragen. Unter dem Tisch: Sixpack, 1–2 Kisten oder leer (keine Fläche unter dem Tisch, sonst „schwebt“ man).
+*   Einzelne Gegenstände stehen manchmal (30 %) auf 1–2 geschlossenen Kisten. **Alles, was auf Kiste oder Tisch steht, ist unten zu** (Krug mit geschlossener Bodenplatte – sonst rinnt das Bier aus, „absolute Verschwendung“).
+*   Beschriftung im Bierland **nur „×n“** (×10 über der Fläche), andere Welten behalten Namen + Faktor.
+
+### B6. Namen rutschen nach unten statt Gelände zu verbreitern
+Kreuzt eine Flanke die Schrift, rutscht der Name tiefer: Schriftbreite messen, über diese Breite die Oberkante des Geländes unter der Fläche suchen, Name 3 px darunter (max. bis unten −14). Rutscht er mehr als 20 px, steht er **über** der Fläche.
+
+### B7. Ring (Scroll-Welt) – später, als Demo-Link `?ring=1`
 Armin hat den normalen Link an zwei Leute weitergegeben → normaler Link bleibt unverändert, Ring nur mit `?ring=1`. Gefällt er, wird er Normalfall.
-*   Welt 3 Bildschirme breit, endlos im Kreis (Ende des Geländes = Anfang, gleiche Höhe), 6–9 Landeflächen, Kamera fährt mit (Kapsel nie am Rand).
-*   Hinweis, dass es weitergeht: Straßenschild im Gelände (fest, nicht dauernd eingeblendet), pro Baustelle zufällig: „SEHENSWÜRDIGER ABGRUND ►“, „PANORAMABLICK GEBÜHRENPFLICHTIG ►“ (zweizeilig), „WUNDERSCHÖNE BAUSTELLEN ►“.
-*   **Bonus-Objekte nur im Ring** (Platzierung „intelligent“, nicht zufällig herumstehend – Details beim Bau besprechen):
-    *   **Tankkanister +100** an kleinem Fallschirm, schwebt herab, schlägt am Boden auf und ist weg (Versorgungslieferung).
-    *   **Babelfisch = Extraleben**, selten (höchstens 1 je Baustelle), schwimmt quer durchs All davon. Wer ihn jagt, riskiert genau das Leben, das er gewinnt. Sprüche: „Ein Babelfisch. Übersetzt alles. Nur kein Talent.“, „Extraleben. Als ob eines nicht reicht.“
-    *   Einsammeln = durchfliegen, Piepser + Spruch.
+*   Welt 3 Bildschirme breit, endlos im Kreis (Ende = Anfang, gleiche Höhe), 6–9 Landeflächen, Kamera fährt mit. Biertische dürfen dann über den Bildrand gehen.
+*   Hinweis-Schild im Gelände, pro Baustelle zufällig: „SEHENSWÜRDIGER ABGRUND ►“, „PANORAMABLICK GEBÜHRENPFLICHTIG ►“, „WUNDERSCHÖNE BAUSTELLEN ►“.
+*   **Bonus nur im Ring** (Platzierung „intelligent“): **Tankkanister +100** am Fallschirm (schlägt am Boden auf und ist weg), **Babelfisch = Extraleben** (selten, schwimmt davon; Sprüche: „Ein Babelfisch. Übersetzt alles. Nur kein Talent.“, „Extraleben. Als ob eines nicht reicht.“). Einsammeln = durchfliegen.
 
 ---
 
 ## C. Offen / später
-*   **Armins neue Idee zum Level-Design** (nach Kontext-Komprimierung, 06.12.2026) – noch nicht besprochen.
-*   KÜSTE weich oder eckig (siehe B1).
+*   Namen der Flächen später anpassen (z. B. DÜNE → MESA, Bierland-Namen).
 *   Zugang zum Spiel-Link evtl. nur mit gültigem Gemini-/Sheet-Schlüssel (später).
 *   Tank je Stufe kürzen, falls zu leicht.
 *   Am Themenende: Stand in `CLAUDE.md` (§3 Dateien, §6 Status, §7) eintragen.
